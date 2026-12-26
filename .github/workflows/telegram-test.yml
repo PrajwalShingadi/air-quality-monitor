@@ -1,0 +1,26 @@
+name: Test Telegram alert
+
+# Press "Run workflow" to check that the bot can post to the alert channel,
+# without waiting for real sensor data.
+on:
+  workflow_dispatch:
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send a test message to the channel
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ vars.TELEGRAM_CHAT_ID }}
+          SITE: ${{ vars.SITE_URL }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$CHAT" ]; then
+            echo "Add the TELEGRAM_BOT_TOKEN secret and the TELEGRAM_CHAT_ID variable first"; exit 1
+          fi
+          curl -sS --fail-with-body -o reply.json -X POST "https://api.telegram.org/bot${TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT}" \
+            --data-urlencode "text=Test from the Dr. AIT air monitor: alerts are set up. Live air quality: ${SITE}" \
+            || { echo "Telegram refused the message:"; cat reply.json; exit 1; }
+          echo "Sent. Check the channel."
