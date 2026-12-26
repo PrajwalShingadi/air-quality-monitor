@@ -1,0 +1,20 @@
+# Your Wi-Fi password and ThingSpeak write keys stay on your computer and the ESP32 only
+firmware/**/secrets.h
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Downloaded and exported data (big, and re-downloadable)
+ml/station_hourly.csv
+ml/device_hourly.csv
+ml/air_feeds.csv
+ml/health_feeds.csv
+ml/results.csv
+
+# Arduino build output and editor files
+build/
+.vscode/
+.DS_Store

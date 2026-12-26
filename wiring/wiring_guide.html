@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Air monitor wiring – ESP32-S3</title>
+<meta name="claude:search" content="Pin-to-pin wiring and assembly guide for a solar-powered ESP32-S3 air quality monitor. It has a power-path diagram, a signal diagram of every GPIO, layouts for the I2C hub and lid boards, a wire list with tick boxes, and a staged build-and-test order. It looks like a printed engineering plate with coloured wires.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e6e8ee);--mute:light-dark(#5d6472,#98a1b1);--line:light-dark(#dde1e7,#2a3039);--soft:light-dark(#f4f6f9,#171b22);--acc:light-dark(#c1121f,#ff6670);--pru:light-dark(#0b4f8a,#79b6ff);--v5:light-dark(#d1202a,#ff6b6b);--v33:light-dark(#d77a00,#ffb547);--sda:light-dark(#1d58c9,#6aa8ff);--scl:light-dark(#9a6b00,#f2c94c);--uart:light-dark(#0f766e,#35d0bd);--sig:light-dark(#7b2bbf,#c792ff);--board:light-dark(#efe5cf,#2a2419)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Literata,Georgia,serif;overflow-x:clip}
+h1,h2{font-weight:600;line-height:1.08;margin:0}h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3.2vw,32px);margin-bottom:10px}
+main{max-width:1240px;margin:0 auto;padding:0 18px}section{padding:34px 0;border-top:1px solid var(--line)}
+p{max-width:70ch}.mute{color:var(--mute)}small,.s{font-size:13.5px}
+pre,.scroll,.fig{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+figure{margin:0}@media(max-width:760px){.fig svg{min-width:760px}}figcaption{font-size:14px;color:var(--mute);max-width:80ch;margin-top:8px}
+svg{display:block;width:100%;height:auto;font-family:Literata,Georgia,serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{padding:34px 0 14px}header p{margin:10px 0 0;font-size:18px}
+nav{display:flex;gap:18px;padding:10px 0;white-space:nowrap;background:var(--bg);border-bottom:1px solid var(--line)}
+nav a{color:var(--pru);text-decoration:none;font-size:15px}nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+</style>
+<header>
+  <h1>Wiring the air monitor</h1>
+  <p>ESP32-S3 on the expansion board, powered by the Waveshare Solar Power Manager (C). You wire it, I write the code (ESP32 firmware, web page, cloud ML). Build it in the nine stages at the bottom: wire one stage, run its test, then go on.</p>
+  <p class="s mute">Updated 18 Dec 2026. Wire IDs (P01, I03, H5…) are the same in the diagrams, the wire list and the test sketch.</p>
+</header>
+<nav class="scroll" aria-label="Sections">
+  <a href="#power">Power path</a><a href="#signals">Signals</a><a href="#boards">Hub and lid boards</a><a href="#wires">Wire list</a><a href="#stages">Build stages</a>
+</nav>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
+.bx{fill:none;stroke:currentColor;stroke-width:1.6}.bus{fill:var(--soft);stroke:currentColor;stroke-width:1.6}
+.w{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.w5{stroke:var(--v5)}.wg{stroke:currentColor}.w33{stroke:var(--v33)}.wda{stroke:var(--sda)}.wcl{stroke:var(--scl)}.wu{stroke:var(--uart)}.wsig{stroke:var(--sig)}
+.dash{stroke-dasharray:6 5;stroke-width:2.2}
+svg text{fill:currentColor;font-size:13px}svg .b{font-weight:600;font-size:14px}svg .t{font-size:11.5px}svg .m{fill:var(--mute)}
+svg .mid{text-anchor:middle}svg .end{text-anchor:end}
+.check{background:var(--soft);border-radius:10px;padding:16px 18px}.check h3{margin:0 0 8px;font-size:19px}
+.check ol{margin:0;padding-left:20px;font-size:15px}.check li{margin:7px 0}.check b{color:var(--acc)}
+</style>
+<section id="power" style="border-top:0">
+  <h2>Power path: panel → (C) → two buses</h2>
+  <div class="top">
+    <figure>
+      <div class="fig"><svg viewBox="0 0 1000 510" role="img" aria-label="Power path: the solar panel feeds a 3 A fuse, the solar INA219 at 0x41 and the Waveshare (C) with three cells inside. The (C)'s USB-A output goes through a USB-A breakout and the load INA219 at 0x40 into the 5 V bus; the breakout's ground goes to the GND bus. Both buses feed the ESP32-S3, PMS7003, ZE07-CO and lid board. One thin sense wire runs from the (C)'s cell holder plus to the MAX17048.">
+        <rect class="bx" x="20" y="40" width="130" height="130" rx="6"/>
+        <text class="b mid" x="85" y="72">Solar panel</text><text class="mid" x="85" y="92">20 W</text>
+        <text class="end" x="140" y="110">+</text><text class="end" x="140" y="145">−</text>
+        <rect class="bx" x="205" y="92" width="80" height="26" rx="13"/><text class="mid t" x="245" y="109">3 A fuse</text>
+        <rect class="bx" x="340" y="62" width="150" height="86" rx="6"/>
+        <text class="b mid" x="415" y="88">INA219 0x41</text><text class="mid t" x="415" y="106">solar side</text><text class="mid t m" x="415" y="124">I2C → hub P4</text>
+        <text class="t" x="346" y="142">VIN+</text><text class="t end" x="484" y="142">VIN−</text>
+        <rect class="bx" x="545" y="40" width="220" height="200" rx="10" style="stroke-width:2.4"/>
+        <text class="b mid" x="655" y="72">Waveshare (C)</text><text class="mid" x="655" y="92">3 × 18650 inside</text>
+        <text class="mid t m" x="655" y="168">MPPT switch → panel Vmp</text>
+        <text class="t" x="553" y="109">solar +</text><text class="t" x="553" y="144">solar −</text><text class="t end" x="757" y="109">USB-A out</text><text class="t" x="553" y="219">cell holder +</text>
+        <rect class="bx" x="815" y="72" width="165" height="78" rx="6"/>
+        <text class="b mid" x="897" y="98">USB-A male</text><text class="mid" x="897" y="116">breakout</text>
+        <text class="t mid" x="840" y="142">GND</text><text class="t mid" x="950" y="142">5V</text>
+        <rect class="bx" x="330" y="196" width="150" height="44" rx="6"/>
+        <text class="mid t b" x="405" y="215">MAX17048 BAT+</text><text class="mid t m" x="405" y="232">on the hub board</text>
+        <path class="w w5" d="M150 105H205"/><path class="w w5" d="M285 105H340"/><path class="w w5" d="M490 105H545"/>
+        <path class="w wg" d="M150 140H170V188H525V140H545"/>
+        <path class="w w5" d="M765 105H815" style="stroke-width:5"/>
+        <path class="w w5 dash" d="M545 215H480"/>
+        <text class="t mid" x="178" y="97">P01</text><text class="t mid" x="312" y="97">P02</text><text class="t mid" x="517" y="97">P03</text>
+        <text class="t mid" x="350" y="181">P04 · panel −</text><text class="t mid" x="790" y="97">P05</text><text class="t mid" x="512" y="208">P11</text>
+        <rect class="bx" x="780" y="300" width="180" height="80" rx="6"/>
+        <text class="b mid" x="870" y="331">INA219 0x40</text><text class="mid t" x="870" y="349">load side</text><text class="mid t m" x="870" y="367">I2C → hub P3</text>
+        <text class="t end" x="952" y="316">VIN+</text><text class="t" x="786" y="374">VIN−</text>
+        <path class="w w5" d="M950 150V300"/><text class="t" x="958" y="230">P06</text>
+        <path class="w wg" d="M840 150V262H690V345H650"/><text class="t mid" x="765" y="256">P08</text>
+        <path class="w w5" d="M800 380V455H650"/><text class="t" x="808" y="420">P07</text>
+        <rect class="bus" x="430" y="320" width="220" height="50" rx="6"/><text class="b mid" x="540" y="342">GND bus</text><text class="t mid m" x="540" y="360">PCT-215 · ports 1–5</text>
+        <rect class="bus" x="430" y="430" width="220" height="50" rx="6"/><text class="b mid" x="540" y="452">5 V bus</text><text class="t mid m" x="540" y="470">PCT-215 · ports 1–5</text>
+        <path class="w wg" d="M430 345H340"/><path class="w w5" d="M430 455H340"/>
+        <rect class="bx" x="20" y="300" width="320" height="190" rx="6"/>
+        <text class="b" x="36" y="326">Loads · ports 2–5 on both buses</text>
+        <text x="36" y="354">2 · ESP32-S3 5V and GND (P09, P10)</text>
+        <text x="36" y="378">3 · PMS7003 (H1, H2)</text>
+        <text x="36" y="402">4 · ZE07-CO (H5, H6)</text>
+        <text x="36" y="426">5 · Lid board buzzer (L5, L6)</text>
+        <text class="t m" x="36" y="458">1000 µF + 100 nF across 5 V–GND</text>
+        <text class="t m" x="36" y="476">at the S3 and at the PMS7003</text>
+      </svg></div>
+      <figcaption>The (C) charges its own three cells from the panel and gives 5 V only through its USB-A port, so a USB-A breakout turns that into two wires. The solar INA219 (0x41) measures what the panel delivers, the load INA219 (0x40) measures what the electronics draw, and the MAX17048 reads the cells through one thin wire (dashed). Red is 5 V or solar +, dark is GND.</figcaption>
+    </figure>
+    <aside class="check">
+      <h3>Before you wire anything</h3>
+      <ol>
+        <li><b>Pull</b> the two yellow jumpers at the bottom of the expansion board (IO19/TFT_BL, IO20/TFT_RST).</li>
+        <li><b>Don't use</b> the board's own OLED socket: it is wired to IO45, a boot pin.</li>
+        <li><b>Measure</b> the VCC rail; move the jumper by the USB ports until it reads 3.3 V.</li>
+        <li><b>One power source</b> at a time: laptop USB (stages 1–7) or the 5 V bus (stage 8 on). Leave the barrel jack empty.</li>
+        <li>Each GPIO has a 3-pin row (GPIO, VCC, GND). Beep it out against the labelled edge hole once.</li>
+        <li><b>Keep free:</b> GPIO 0, 3, 45, 46 (boot), 19/20 (USB), 35–37 (PSRAM), 43/44 (serial).</li>
+        <li>On the (C): set the MPPT switch to the step nearest the Vmp on the panel's label.</li>
+      </ol>
+    </aside>
+  </div>
+</section>
+
+<style>
+.pins{width:100%;border-collapse:collapse;font-size:15px;margin-top:18px}.pins th,.pins td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.pins th{font-weight:600;font-size:14px;color:var(--mute)}.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;vertical-align:-1px}
+</style>
+<section id="signals">
+  <h2>Signals: every GPIO is on the right-hand edge</h2>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 1000 620" role="img" aria-label="Signal wiring: on the S3's right-hand edge header, GPIO 10, 11, 12 and 13 go to the lid board, GPIO 8 and 9 to the I2C hub board, GPIO 16 and 17 to the PMS7003, and GPIO 4 and 5 to the ZE07-CO. The hub fans out to the OLED, the shield cable, and both INA219s, with the DS3231 and MAX17048 plugged in.">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <rect class="bx" x="20" y="30" width="180" height="572" rx="8"/>
+      <text class="b mid" x="110" y="56">S3 edge header</text>
+      <g class="t">
+        <text class="end" x="190" y="84">GND</text><text class="end" x="190" y="108">5V</text>
+        <text class="end m" x="190" y="132">GPIO14</text><text class="end" x="190" y="156">GPIO13</text><text class="end" x="190" y="180">GPIO12</text><text class="end" x="190" y="204">GPIO11</text><text class="end" x="190" y="228">GPIO10</text><text class="end" x="190" y="252">GPIO9</text>
+        <text class="end m" x="190" y="276">GPIO46</text><text class="end m" x="190" y="300">GPIO3</text><text class="end" x="190" y="324">GPIO8</text><text class="end m" x="190" y="348">GPIO18</text>
+        <text class="end" x="190" y="372">GPIO17</text><text class="end" x="190" y="396">GPIO16</text><text class="end m" x="190" y="420">GPIO15</text><text class="end m" x="190" y="444">GPIO7</text><text class="end m" x="190" y="468">GPIO6</text>
+        <text class="end" x="190" y="492">GPIO5</text><text class="end" x="190" y="516">GPIO4</text><text class="end m" x="190" y="540">EN/RST</text><text class="end" x="190" y="564">3V3</text><text class="end m" x="190" y="588">3V3</text>
+        <text x="212" y="84">← GND bus (P10), hub GND (I02)</text><text x="212" y="108">← 5 V bus (P09)</text>
+        <text class="m" x="212" y="276">boot pin · keep free</text><text class="m" x="212" y="300">boot pin · keep free</text>
+        <text x="212" y="564">→ hub 3V3 (I01)</text>
+      </g>
+      <path class="w wsig" d="M200 152H560"/><path class="w wsig" d="M200 176H560"/><path class="w wsig" d="M200 200H560"/><path class="w wsig" d="M200 224H560"/>
+      <text class="t mid" x="380" y="147">L4 · buzzer</text><text class="t mid" x="380" y="171">L3 · blue</text><text class="t mid" x="380" y="195">L2 · green</text><text class="t mid" x="380" y="219">L1 · red</text>
+      <text class="b mid" x="660" y="126">Lid board · lid cable</text>
+      <rect class="bx" x="560" y="135" width="200" height="102" rx="6"/>
+      <text class="t" x="570" y="156">1 kΩ → BC547 → buzzer</text><text class="t" x="570" y="180">100 Ω → LED blue</text><text class="t" x="570" y="204">100 Ω → LED green</text><text class="t" x="570" y="228">220 Ω → LED red</text>
+      <path class="w wcl" d="M200 248H520V270H560"/><path class="w wda" d="M200 320H560"/>
+      <text class="t mid" x="380" y="243">I04 · SCL</text><text class="t mid" x="380" y="315">I03 · SDA</text>
+      <rect class="bus" x="560" y="250" width="200" height="102" rx="6"/>
+      <text class="t" x="568" y="274">SCL</text><text class="t" x="568" y="324">SDA</text>
+      <text class="b mid" x="655" y="290">I2C hub board</text><text class="t mid" x="655" y="308">DS3231 + MAX17048</text><text class="t mid m" x="640" y="344">3V3: I01 · GND: I02</text>
+      <g class="t"><text class="end" x="752" y="268">P1</text><text class="end" x="752" y="294">P2</text><text class="end" x="752" y="320">P3</text><text class="end" x="752" y="346">P4</text></g>
+      <path class="w wda" d="M760 264H800M760 290H800M760 316H800M760 342H800" style="stroke-width:2.4"/>
+      <g class="t">
+        <rect class="bx" x="800" y="253" width="190" height="22" rx="4"/><text x="808" y="268">OLED 0x3C · I05</text>
+        <rect class="bx" x="800" y="279" width="190" height="22" rx="4"/><text x="808" y="294">SHT40 + SGP41 · S1–S3</text>
+        <rect class="bx" x="800" y="305" width="190" height="22" rx="4"/><text x="808" y="320">INA219 0x40 · I06</text>
+        <rect class="bx" x="800" y="331" width="190" height="22" rx="4"/><text x="808" y="346">INA219 0x41 · I07</text>
+      </g>
+      <path class="w wu" d="M200 368H558" marker-end="url(#ah)"/><path class="w wu" d="M560 392H202" marker-end="url(#ah)"/>
+      <text class="t mid" x="380" y="363">H4 · S3 TX → PMS RX</text><text class="t mid" x="380" y="387">H3 · PMS TX → S3 RX</text>
+      <rect class="bx" x="560" y="360" width="200" height="44" rx="6"/>
+      <text class="t" x="570" y="376">RX · pin 7</text><text class="t" x="570" y="398">TX · pin 9</text><text class="b end" x="750" y="388">PMS7003</text>
+      <text class="t m" x="772" y="388">hood cable · needs its adapter</text>
+      <path class="w wu" d="M200 488H558" marker-end="url(#ah)"/><path class="w wu" d="M560 512H202" marker-end="url(#ah)"/>
+      <text class="t mid" x="380" y="483">H8 · S3 TX → CO RXD</text><text class="t mid" x="380" y="507">H7 · CO TXD → S3 RX</text>
+      <rect class="bx" x="560" y="478" width="200" height="46" rx="6"/>
+      <text class="t" x="570" y="494">RXD · pin 7</text><text class="t" x="570" y="518">TXD · pin 8</text><text class="b end" x="750" y="507">ZE07-CO</text>
+      <text class="t m" x="772" y="507">hood cable · arrives later</text>
+    </svg></div>
+    <figcaption>Each line is one wire, drawn at the header row it starts from. The I2C bus runs from GPIO 8 and 9 to one hub board, and every I2C part hangs off that hub, so there is only one place to look when a sensor goes missing. The two UART sensors share the hood cable and the LED and buzzer share the lid cable.</figcaption>
+  </figure>
+  <div class="scroll">
+  <table class="pins">
+    <thead><tr><th>S3 pin</th><th>Job</th><th>Goes to</th><th>Wire</th></tr></thead>
+    <tbody>
+      <tr><td><span class="dot" style="background:var(--sda)"></span>GPIO 8</td><td>I2C SDA</td><td>Hub board IN</td><td>I03</td></tr>
+      <tr><td><span class="dot" style="background:var(--scl)"></span>GPIO 9</td><td>I2C SCL</td><td>Hub board IN</td><td>I04</td></tr>
+      <tr><td><span class="dot" style="background:var(--uart)"></span>GPIO 16 / 17</td><td>UART RX / TX</td><td>PMS7003 TX (pin 9) / RX (pin 7)</td><td>H3, H4</td></tr>
+      <tr><td><span class="dot" style="background:var(--uart)"></span>GPIO 4 / 5</td><td>UART RX / TX</td><td>ZE07-CO TXD (pin 8) / RXD (pin 7)</td><td>H7, H8</td></tr>
+      <tr><td><span class="dot" style="background:var(--sig)"></span>GPIO 10 / 11 / 12</td><td>LED red / green / blue</td><td>Lid board resistors</td><td>L1–L3</td></tr>
+      <tr><td><span class="dot" style="background:var(--sig)"></span>GPIO 13</td><td>Buzzer</td><td>Lid board 1 kΩ → BC547</td><td>L4</td></tr>
+      <tr><td><span class="dot" style="background:var(--v33)"></span>3V3</td><td>Sensor supply</td><td>Hub board IN</td><td>I01</td></tr>
+      <tr><td><span class="dot" style="background:var(--v5)"></span>5V / GND</td><td>Board supply</td><td>5 V bus and GND bus, port 2</td><td>P09, P10</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px}@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.two h3{font-size:20px;margin:0 0 8px}.two ul{padding-left:20px;font-size:15px}.two li{margin:5px 0}
+</style>
+<section id="boards">
+  <h2>The two small boards you solder</h2>
+  <div class="two">
+    <figure>
+      <h3>I2C hub board (one 2×3" vero board)</h3>
+      <svg viewBox="0 0 540 250" role="img" aria-label="Hub board layout: four rails for GND, 3V3, SDA and SCL run across the board. Seven 4-pin columns cross them: the input from the S3, sockets P1 to P4, and female headers for the DS3231 and MAX17048. A 100 nF capacitor joins 3V3 and GND.">
+        <rect x="10" y="10" width="520" height="230" rx="8" style="fill:var(--board);stroke:currentColor;stroke-width:1.2"/>
+        <g class="t"><text class="end" x="100" y="74">GND</text><text class="end" x="100" y="104">3V3</text><text class="end" x="100" y="134">SDA</text><text class="end" x="100" y="164">SCL</text></g>
+        <path class="w wg" d="M110 70H515"/><path class="w w33" d="M110 100H515"/><path class="w wda" d="M110 130H515"/><path class="w wcl" d="M110 160H515"/>
+        <path d="M125 70V81M117 81H133M117 88H133M125 88V100" style="fill:none;stroke:currentColor;stroke-width:1.8"/><text class="t mid" x="125" y="62">100 nF</text>
+        <g class="t mid">
+          <text x="165" y="38">from S3</text><text class="b" x="165" y="54">IN</text>
+          <text x="215" y="38">OLED</text><text class="b" x="215" y="54">P1</text>
+          <text x="262" y="38">shield</text><text class="b" x="262" y="54">P2</text>
+          <text x="312" y="38">0x40</text><text class="b" x="312" y="54">P3</text>
+          <text x="362" y="38">0x41</text><text class="b" x="362" y="54">P4</text>
+          <text x="410" y="38">socket</text><text class="b" x="410" y="54">DS3231</text>
+          <text x="488" y="38">socket</text><text class="b" x="488" y="54">MAX17048</text>
+        </g>
+        <g style="fill:currentColor">
+          <rect x="161" y="66" width="8" height="8"/><rect x="161" y="96" width="8" height="8"/><rect x="161" y="126" width="8" height="8"/><rect x="161" y="156" width="8" height="8"/>
+          <rect x="211" y="66" width="8" height="8"/><rect x="211" y="96" width="8" height="8"/><rect x="211" y="126" width="8" height="8"/><rect x="211" y="156" width="8" height="8"/>
+          <rect x="258" y="66" width="8" height="8"/><rect x="258" y="96" width="8" height="8"/><rect x="258" y="126" width="8" height="8"/><rect x="258" y="156" width="8" height="8"/>
+          <rect x="308" y="66" width="8" height="8"/><rect x="308" y="96" width="8" height="8"/><rect x="308" y="126" width="8" height="8"/><rect x="308" y="156" width="8" height="8"/>
+          <rect x="358" y="66" width="8" height="8"/><rect x="358" y="96" width="8" height="8"/><rect x="358" y="126" width="8" height="8"/><rect x="358" y="156" width="8" height="8"/>
+        </g>
+        <g style="fill:var(--board);stroke:currentColor;stroke-width:1.6">
+          <rect x="405" y="65" width="10" height="10"/><rect x="405" y="95" width="10" height="10"/><rect x="405" y="125" width="10" height="10"/><rect x="405" y="155" width="10" height="10"/>
+          <rect x="483" y="65" width="10" height="10"/><rect x="483" y="95" width="10" height="10"/><rect x="483" y="125" width="10" height="10"/><rect x="483" y="155" width="10" height="10"/>
+        </g>
+        <text class="t" x="28" y="198">Filled squares: male pins for jumpers. Hollow: female sockets.</text>
+        <text class="t" x="28" y="220">MAX17048 BAT+ is its own wire: P11 from the (C)'s cell holder +.</text>
+      </svg>
+      <ul>
+        <li><b>Strip board:</b> use four copper strips as the rails, no cuts. <b>Dot board:</b> run four bare wires as rails (spare cores from the CAT5e work).</li>
+        <li>Every header reads GND, 3V3, SDA, SCL from top to bottom. The DS3231's 4-pin side is SCL, SDA, VCC, GND, so it plugs in turned round.</li>
+        <li>The OLED's pins are GND, VCC, SCL, SDA: on I05, cross the SDA and SCL jumpers.</li>
+        <li>If the MAX17048's pins don't line up with the rails, plug it in with four jumpers instead.</li>
+        <li>Seven boards share the bus and each has pull-up resistors. If I2C reads fail later, remove the pull-ups on two or three of them.</li>
+      </ul>
+    </figure>
+    <figure>
+      <h3>Lid board (LED + buzzer)</h3>
+      <svg viewBox="0 0 540 260" role="img" aria-label="Lid board schematic: GPIO 10 through 220 ohms, GPIO 11 and 12 through 100 ohms each, to the red, green and blue pins of a common-cathode RGB LED whose cathode goes to ground. GPIO 13 through 1 kilohm drives the base of a BC547; its collector pulls the buzzer's minus side, the buzzer's plus goes to 5 V, and the emitter goes to ground.">
+        <g class="t"><text x="20" y="33">GPIO 10 · L1</text><text x="20" y="63">GPIO 11 · L2</text><text x="20" y="93">GPIO 12 · L3</text><text x="20" y="198">GPIO 13 · L4</text></g>
+        <path class="w wsig" d="M20 40H150M210 40H280M20 70H150M210 70H280M20 100H150M210 100H280M20 205H150M210 205H442" style="stroke-width:2.4"/>
+        <g class="bx"><rect x="150" y="33" width="60" height="14"/><rect x="150" y="63" width="60" height="14"/><rect x="150" y="93" width="60" height="14"/><rect x="150" y="198" width="60" height="14"/></g>
+        <g class="t mid"><text x="180" y="28">220 Ω</text><text x="180" y="58">100 Ω</text><text x="180" y="88">100 Ω</text><text x="180" y="193">1 kΩ</text></g>
+        <rect class="bx" x="280" y="22" width="110" height="96" rx="8"/>
+        <text class="b mid" x="335" y="60">RGB LED</text><text class="t mid" x="335" y="78">common</text><text class="t mid" x="335" y="92">cathode</text>
+        <g class="t"><text x="287" y="44">R</text><text x="287" y="74">G</text><text x="287" y="104">B</text></g>
+        <path d="M335 118V136M321 136H349M326 141H344M331 146H339" style="fill:none;stroke:currentColor;stroke-width:1.8"/>
+        <text class="t end" x="314" y="146">GND · L6 (longest leg)</text>
+        <circle class="bx" cx="460" cy="205" r="20"/>
+        <path d="M442 205H450M450 194V216M450 199L468 188V172M450 211L468 222V236M454 236H482M459 241H477M464 246H472" style="fill:none;stroke:currentColor;stroke-width:1.8"/>
+        <rect class="bx" x="440" y="132" width="56" height="40" rx="6"/><text class="t mid" x="468" y="156">buzzer</text>
+        <path class="w w5" d="M468 132V114" style="stroke-width:2.4"/><text class="t mid" x="468" y="106">+5 V · L5</text>
+        <g class="t"><text x="474" y="186">C</text><text x="474" y="232">E</text><text class="b" x="488" y="210">BC547</text><text x="428" y="200" class="end">B</text></g>
+        <text class="t m" x="20" y="250">BC547 legs, flat face towards you: C, B, E. Buzzer + to 5 V.</text>
+      </svg>
+      <ul>
+        <li>At the S3's 3.3 V, 330 Ω leaves green and blue almost dark: use 100 Ω (47 Ω if still dim) on green and blue, 220 Ω on red. All are in the resistor box.</li>
+        <li>The RGB LED comes from the local shop: 5 mm, diffused, <b>common cathode</b>. Its longest leg goes to GND.</li>
+        <li>Shield board: a cut-down vero board with the SHT40 and SGP41 side by side on the same four rails, the CAT5e soldered in, and 100 nF across 3V3–GND.</li>
+      </ul>
+    </figure>
+  </div>
+</section>
+
+<style>
+.prog{display:flex;align-items:center;gap:14px;margin:6px 0 14px;font-size:15px}.bar{flex:1;max-width:340px;height:10px;background:var(--soft);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--pru)}
+#wires table{width:100%;border-collapse:collapse;font-size:14.5px}#wires th,#wires td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+#wires thead th{font-size:13.5px;color:var(--mute);font-weight:600}#wires tr.g td{background:var(--soft);font-weight:600;font-size:15px;padding-top:12px}
+#wires tr.done td:not(:first-child){color:var(--mute);text-decoration:line-through}#wires input{width:20px;height:20px;accent-color:var(--pru)}
+#wires td:nth-child(2){font-weight:600;white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}#wires .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}#wires .stack tr{border-bottom:1px solid var(--line)}#wires tr.g td{padding:10px 8px}#wires tr.g td::before{display:none}}
+</style>
+<section id="wires">
+  <h2>Wire list, pin to pin</h2>
+  <p>Tick each wire as you finish it; the ticks stay in this browser. Lengths are a guide: measure in the box. The three CAT5e runs need about 1.5 m in total.</p>
+  <div class="prog"><div class="bar"><i id="pbar"></i></div><span id="ptxt">0 of 0 wires done</span></div>
+  <table class="stack">
+    <thead><tr><th>Done</th><th>Wire</th><th>From</th><th>To</th><th>Carries</th><th>Wire to use</th><th>Length</th><th>Note</th></tr></thead>
+    <tbody id="wl"></tbody>
+  </table>
+</section>
+
+<style>
+.stages{list-style:none;padding:0;margin:0;display:grid;gap:10px;counter-reset:s}
+.stages li{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1.1fr);gap:14px;padding:12px 14px;background:var(--soft);border-radius:10px;align-items:start;counter-increment:s}
+.stages li::before{content:counter(s);font-size:26px;font-weight:600;color:var(--pru);line-height:1}
+.stages b{display:block}.stages .k{font-size:14.5px}.later{display:block;color:var(--acc);font-size:13.5px;margin-top:3px}
+@media(max-width:700px){.stages li{grid-template-columns:34px minmax(0,1fr)}.stages .k{grid-column:2}}
+code{font-size:14px;background:var(--bg);padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+</style>
+<section id="stages">
+  <h2>Build stages: wire one, test it, then the next</h2>
+  <p>The test sketch (<code>firmware/hw_test</code>) takes one letter at a time in the Serial Monitor (115200 baud). It uses these exact pins, so each stage below tells you what to type and what you should see.</p>
+  <ol class="stages">
+    <li><div><b>S3 alone on laptop USB</b>Do the seven checks at the top first.</div><div class="k">Type <code>w</code>: your Wi-Fi in the list with its signal (aim for −70 dBm or better) and the MAC address for college IT.</div></li>
+    <li><div><b>Hub board + DS3231</b>I01–I04, CR2032 fitted, DS3231 on 3.3 V.</div><div class="k"><code>i</code>, <code>r</code>, <code>t</code>: bus lines pass, 0x68 and 0x57 found, <code>t</code> sets the clock.</div></li>
+    <li><div><b>OLED</b>I05, on hub P1.</div><div class="k"><code>o</code>: 0x3C found and a test pattern on screen.</div></li>
+    <li><div><b>Shield board: SHT40 + SGP41</b>S1–S3, or short jumpers on the bench first.</div><div class="k"><code>s</code>, <code>g</code>: 0x44 and 0x59; humidity jumps when you breathe on it; SGP41 self-test passes.</div></li>
+    <li><div><b>Both INA219s, I2C only</b>I06, I07; bridge A0 on the solar one.</div><div class="k"><code>n</code>: 0x40 and 0x41 found. 0 V is normal until stage 8.</div></li>
+    <li><div><b>Lid board</b>L1–L6. While on USB, take its 5 V from the S3's 5V hole.<span class="later">Needs the RGB LED from the local shop.</span></div><div class="k"><code>l</code>, <code>b</code>: red, green, blue in turn, then the six AQI colours; three beeps.</div></li>
+    <li><div><b>PMS7003, then ZE07-CO</b>H1–H8 on the hood cable.<span class="later">When the PMS adapter and the ZE07 arrive.</span></div><div class="k"><code>p</code>, <code>c</code>: PM readings and the fan stops on sleep; one CO frame a second.</div></li>
+    <li><div><b>Power: unplug the laptop first</b>(C) with cells → breakout → INA219 0x40 → buses → S3 (P05–P10), then P11, then the panel through the fuse and INA219 0x41 (P01–P04).</div><div class="k"><code>m</code>, <code>n</code>: 0x36 appears; 5 V rail reads 4.6–5.4 V; solar watts show in daylight.</div></li>
+    <li><div><b>Everything</b>Close up, cables through the glands.</div><div class="k"><code>a</code>: all PASS, then upload the main firmware. <code>v</code> prints every reading every 2 s while you close the box.</div></li>
+  </ol>
+  <p class="s mute" style="margin-top:22px">Still to come: ZE07-CO, PMS7003 adapter and cable, RGB LED, fuse kit, PG7 glands, JST-XH kit (header pins and jumpers do the job until it arrives), outdoor cable and ferrules.</p>
+</section>
+</main>
+
+<script>
+{
+const G = [
+ ["Power", [
+  ["P01","Panel +","Fuse holder in","Solar +","2-core 0.75 mm² outdoor cable, red core","to suit","Through a PG7 gland, with a drip loop below it"],
+  ["P02","Fuse holder out","INA219 0x41 VIN+","Solar + (fused)","16 AWG red","10 cm","3 A blade fuse"],
+  ["P03","INA219 0x41 VIN−","(C) solar + screw terminal","Solar + after the shunt","16 AWG red","10 cm",""],
+  ["P04","Panel −","(C) solar − screw terminal","Solar −","Outdoor cable, black core","to suit",""],
+  ["P05","(C) USB-A OUT","USB-A male breakout","5 V out","Plugs straight in","—","Set the (C)'s MPPT switch before the panel goes on"],
+  ["P06","Breakout 5V pad","INA219 0x40 VIN+","5 V before the shunt","16 AWG red","10 cm",""],
+  ["P07","INA219 0x40 VIN−","5 V bus, port 1","5 V rail","16 AWG red","10 cm",""],
+  ["P08","Breakout GND pad","GND bus, port 1","GND","16 AWG black","10 cm",""],
+  ["P09","5 V bus, port 2","S3 edge hole 5V","5 V to the S3","22 AWG red","10 cm","1000 µF + 100 nF across 5V–GND here (stripe = −)"],
+  ["P10","GND bus, port 2","S3 edge hole GND","GND","22 AWG, black heat-shrink on both ends","10 cm",""],
+  ["P11","(C) cell holder + tab","MAX17048 BAT+ (hub)","Cell voltage","22 AWG red, thin","20 cm","Unfused: sleeve the joint, keep it off sharp edges. Never wire the holder's −"]]],
+ ["I2C (hub board)", [
+  ["I01","S3 edge hole 3V3","Hub IN 3V3","3.3 V","Jumper, orange","20 cm","Twist I01–I04 together"],
+  ["I02","S3 GND-rail pin","Hub IN GND","GND","Jumper, black","20 cm",""],
+  ["I03","S3 GPIO 8","Hub IN SDA","SDA","Jumper, blue","20 cm",""],
+  ["I04","S3 GPIO 9","Hub IN SCL","SCL","Jumper, yellow","20 cm",""],
+  ["I05","Hub P1","OLED","I2C, 4 wires","Jumpers","20 cm","Cross SDA/SCL: the OLED reads GND VCC SCL SDA"],
+  ["I06","Hub P3","INA219 0x40 (load)","I2C, 4 wires","Jumpers","20 cm",""],
+  ["I07","Hub P4","INA219 0x41 (solar)","I2C, 4 wires","Jumpers","20 cm","Bridge the A0 pad on this board first"]]],
+ ["Shield cable · CAT5e, about 50 cm", [
+  ["S1","Hub P2 SDA","Shield board SDA","SDA","White-orange (orange = GND)","50 cm","Through a gland"],
+  ["S2","Hub P2 SCL","Shield board SCL","SCL","White-green (green = GND)","50 cm",""],
+  ["S3","Hub P2 3V3","Shield board 3V3","3.3 V","White-blue (blue = GND)","50 cm","Orange, green and blue all go to GND at both ends; brown pair spare"]]],
+ ["Hood cable · CAT5e, about 40 cm", [
+  ["H1","5 V bus, port 3","PMS7003 pins 1 + 2","5 V","White-orange","40 cm","1000 µF + 100 nF at the PMS7003"],
+  ["H2","GND bus, port 3","PMS7003 pins 3 + 4","GND","Orange","40 cm",""],
+  ["H3","PMS7003 TX (pin 9)","S3 GPIO 16","Data to the S3","White-green","40 cm",""],
+  ["H4","S3 GPIO 17","PMS7003 RX (pin 7)","Data to the PMS","Green","40 cm","Leave SET and RESET unconnected"],
+  ["H5","5 V bus, port 4","ZE07-CO Vin (pin 15)","5 V","White-blue","40 cm",""],
+  ["H6","GND bus, port 4","ZE07-CO GND (pins 14 + 5)","GND","Blue","40 cm","Join pins 5 and 14 at the sensor"],
+  ["H7","ZE07-CO TXD (pin 8)","S3 GPIO 4","Data to the S3","White-brown","40 cm",""],
+  ["H8","S3 GPIO 5","ZE07-CO RXD (pin 7)","Data to the CO","Brown","40 cm",""]]],
+ ["Lid cable · CAT5e, about 30 cm", [
+  ["L1","S3 GPIO 10","Lid: 220 Ω → LED red","LED red","White-orange","30 cm",""],
+  ["L2","S3 GPIO 11","Lid: 100 Ω → LED green","LED green","Orange","30 cm",""],
+  ["L3","S3 GPIO 12","Lid: 100 Ω → LED blue","LED blue","White-green","30 cm",""],
+  ["L4","S3 GPIO 13","Lid: 1 kΩ → BC547 base","Buzzer","Green","30 cm",""],
+  ["L5","5 V bus, port 5","Lid: buzzer +","5 V","White-blue","30 cm",""],
+  ["L6","GND bus, port 5","Lid: LED cathode, BC547 emitter","GND","Blue","30 cm","Brown pair spare"]]]
+];
+const K = "aqm-s3-wires-v1";
+let done = {};
+try { done = JSON.parse(localStorage.getItem(K) || "{}") || {}; } catch (e) { done = {}; }
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const tb = document.getElementById("wl");
+tb.innerHTML = G.map(([g, rows]) =>
+  `<tr class="g"><td colspan="8">${esc(g)}</td></tr>` +
+  rows.map(r => `<tr id="r-${r[0]}" class="${done[r[0]] ? "done" : ""}"><td><input type="checkbox" id="c-${r[0]}" aria-label="Wire ${r[0]} done" ${done[r[0]] ? "checked" : ""}></td>` +
+    r.map(c => `<td>${esc(c)}</td>`).join("") + `</tr>`).join("")
+).join("");
+const all = G.flatMap(g => g[1].map(r => r[0]));
+const prog = () => {
+  const n = all.filter(id => done[id]).length;
+  document.getElementById("ptxt").textContent = `${n} of ${all.length} wires done`;
+  document.getElementById("pbar").style.width = (100 * n / all.length) + "%";
+};
+tb.addEventListener("change", e => {
+  const id = e.target.id.slice(2);
+  if (e.target.checked) done[id] = 1; else delete done[id];
+  document.getElementById("r-" + id).classList.toggle("done", e.target.checked);
+  try { localStorage.setItem(K, JSON.stringify(done)); } catch (err) {}
+  prog();
+});
+prog();
+for (const c of document.querySelectorAll('.stack td:not([data-l])')) { let i = 0, p = c; while (p = p.previousElementSibling) i += p.colSpan; c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || ''; }
+}
+</script>
+</body>
+</html>

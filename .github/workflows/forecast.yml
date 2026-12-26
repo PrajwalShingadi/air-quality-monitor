@@ -1,0 +1,40 @@
+name: Hourly AQI forecast
+
+on:
+  schedule:
+    - cron: "7 * * * *"      # every hour at minute 7 (GitHub uses UTC; minute 7 avoids the busy :00)
+  workflow_dispatch:          # adds a "Run workflow" button in the Actions tab for testing
+
+jobs:
+  forecast:
+    # Stays switched off until you add the repository variable TS_DATA_CHANNEL_ID
+    # (Settings > Secrets and variables > Actions > Variables), so no failed runs pile up before then.
+    if: ${{ vars.TS_DATA_CHANNEL_ID != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python packages
+        run: pip install -r ml/requirements-forecast.txt
+
+      - name: Install TensorFlow only if the saved model is an LSTM
+        run: |
+          if [ -f ml/models/meta.json ] && grep -q '"model": "LSTM"' ml/models/meta.json; then pip install tensorflow-cpu; fi
+
+      - name: Run forecast
+        working-directory: ml
+        run: python forecast.py
+        env:
+          TS_DATA_CHANNEL_ID: ${{ vars.TS_DATA_CHANNEL_ID }}
+          TS_FORECAST_CHANNEL_ID: ${{ vars.TS_FORECAST_CHANNEL_ID }}
+          TS_FORECAST_WRITE_KEY: ${{ secrets.TS_FORECAST_WRITE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          ALERT_MIN_AQI: "101"
