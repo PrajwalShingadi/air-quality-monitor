@@ -1,0 +1,14 @@
+{
+  "model": "Linear Regression",
+  "model_id": 1,
+  "window": 24,
+  "horizons": [
+    1,
+    3,
+    6
+  ],
+  "mae_avg": 13.59,
+  "baseline_mae_avg": 17.11,
+  "train_samples": 6231,
+  "test_samples": 1558
+}
