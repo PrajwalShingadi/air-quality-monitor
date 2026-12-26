@@ -146,8 +146,8 @@
 <script>
 // ===================== settings: change these =====================
 const CONFIG = {
-  dataChannel: "YOUR_CHANNEL_1_ID",       // ThingSpeak Channel 1 (sensor data)
-  forecastChannel: "YOUR_CHANNEL_2_ID",   // ThingSpeak Channel 2 (forecast)
+  dataChannel: "3629594",                 // ThingSpeak Channel 1: AQM air data (public)
+  forecastChannel: "3629595",             // ThingSpeak Channel 2: AQM forecast (public)
   telegramLink: "https://t.me/your_channel_name",
   placeName: "Campus air monitor",
   offlineAfterMin: 15,
@@ -166,6 +166,7 @@ const catOf = a => CATS.find(c => a <= c.max) || CATS[CATS.length - 1];
 const $ = id => document.getElementById(id);
 const num = v => (v === null || v === undefined || v === "" || isNaN(+v)) ? null : +v;
 const DEMO = new URLSearchParams(location.search).has("demo") || CONFIG.dataChannel.startsWith("YOUR");
+let demoNote = DEMO ? " (demo data)" : "";
 
 function ago(date) {
   const m = Math.round((Date.now() - date) / 60000);
@@ -198,9 +199,15 @@ async function load() {
     const base = "https://api.thingspeak.com/channels/";
     const [d, f] = await Promise.all([
       fetch(`${base}${CONFIG.dataChannel}/feeds.json?results=300`).then(r => r.json()),
-      fetch(`${base}${CONFIG.forecastChannel}/feeds/last.json`).then(r => r.json()).catch(() => null),
+      CONFIG.forecastChannel.startsWith("YOUR") ? null :
+        fetch(`${base}${CONFIG.forecastChannel}/feeds/last.json`).then(r => r.json()).catch(() => null),
     ]);
     feeds = d.feeds || []; fc = f;
+    demoNote = "";
+    if (!feeds.length) {             // channel exists but the monitor hasn't uploaded yet
+      ({ feeds, forecast: fc } = demoData());
+      demoNote = " (demo data until the monitor sends its first reading)";
+    }
   }
   render(feeds, fc);
 }
@@ -223,7 +230,7 @@ function render(feeds, fc) {
   $("category").textContent = c ? c.name : "Waiting for data";
   $("advice").textContent = c ? c.advice : "";
   $("marker").style.left = `${Math.min(aqi || 0, 500) / 5}%`;
-  $("updated").textContent = `Updated ${ago(when)}${DEMO ? " (demo data)" : ""}`;
+  $("updated").textContent = `Updated ${ago(when)}${demoNote}`;
 
   const silentMin = (Date.now() - when) / 60000;
   $("offline").classList.toggle("show", silentMin > CONFIG.offlineAfterMin);

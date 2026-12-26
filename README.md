@@ -90,9 +90,9 @@ It also runs every check once at power-up and prints a PASS / WARN / FAIL summar
 
 | Channel | Sharing | Fields 1–8 |
 | --- | --- | --- |
-| 1 · AQM air data | Public | PM2.5, PM10, CO, NOx index, Temperature, Humidity, AQI, VOC index |
-| 2 · AQM forecast | Public | AQI +1 h, AQI +3 h, AQI +6 h, AQI now, Model, Last alert, Model error |
-| 3 · AQM device health | Private | Battery V, Battery %, Load W, Solar W, Wi-Fi RSSI, Queue, Raw PM2.5, Raw PM10 |
+| 1 · AQM air data (ID 3629594) | Public | PM2.5, PM10, CO, NOx index, Temperature, Humidity, AQI, VOC index |
+| 2 · AQM forecast (ID 3629595) | Public | AQI +1 h, AQI +3 h, AQI +6 h, AQI now, Model, Last alert, Model error |
+| 3 · AQM device health (ID 3629605) | Public (nothing sensitive in it) | Battery V, Battery %, Load W, Solar W, Wi-Fi RSSI, Queue, Raw PM2.5, Raw PM10 |
 
 **GitHub** → Settings → Secrets and variables → Actions:
 
@@ -101,15 +101,15 @@ It also runs every check once at power-up and prints a PASS / WARN / FAIL summar
 | Secret | `TS_FORECAST_WRITE_KEY` | Channel 2 write key |
 | Secret | `TELEGRAM_BOT_TOKEN` | From @BotFather |
 | Secret | `OPENAQ_API_KEY` | From explore.openaq.org |
-| Variable | `TS_DATA_CHANNEL_ID` | Channel 1 ID (the hourly forecast stays off until this is set) |
-| Variable | `TS_FORECAST_CHANNEL_ID` | Channel 2 ID |
+| Variable | `TS_DATA_CHANNEL_ID` | `3629594` (the hourly forecast stays off until this is set) |
+| Variable | `TS_FORECAST_CHANNEL_ID` | `3629595` |
 | Variable | `TELEGRAM_CHAT_ID` | Your chat ID |
 | Variable | `SITE_URL` | `https://prajwalshingadi.github.io/air-quality-monitor/` |
 
 Keys go only in GitHub Secrets and in `secrets.h` on your computer, never in code, issues or chat.
 
 **GitHub Pages:** Settings → Pages → Source "Deploy from a branch", branch `main`, folder `/ (root)`.
-The web page shows demo data until the channel IDs in `index.html` are filled in.
+The web page reads Channels 1 and 2 and shows labelled demo data until the monitor sends its first reading.
 
 ## Test the software without hardware
 
