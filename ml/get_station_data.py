@@ -3,17 +3,27 @@ get_station_data.py - download hourly PM2.5 / PM10 of the nearest CPCB station
 from OpenAQ (which republishes CPCB data). Free API key: explore.openaq.org/register
 
 Run:  OPENAQ_API_KEY=your_key python get_station_data.py
+      (or press "Run workflow" on "Train forecast model" in the GitHub Actions tab: the key
+       is read from the repository secret OPENAQ_API_KEY, so it never needs to be on a laptop)
+Optional settings: DAYS (history to download, default 540), STATION_ID (force one station)
 Output: station_hourly.csv  (datetime [IST], pm25, pm10)
 """
 import os
+import sys
 import time
+from datetime import datetime, timedelta, timezone
+
 import pandas as pd
 import requests
 
 LAT, LON = 12.963, 77.506          # approx. Dr. AIT - copy exact values from Google Maps
 RADIUS_M = 25000                   # OpenAQ allows up to 25 km
-DATE_FROM, DATE_TO = "2025-01-01", "2026-10-01"
+DAYS = int(os.environ.get("DAYS", "540"))  # about 18 months: covers every season at least once
+_now = datetime.now(timezone.utc)
+DATE_FROM, DATE_TO = (_now - timedelta(days=DAYS)).strftime("%Y-%m-%d"), _now.strftime("%Y-%m-%d")
 API = "https://api.openaq.org/v3"
+if not os.environ.get("OPENAQ_API_KEY"):
+    sys.exit("OPENAQ_API_KEY is not set: add it as a repository secret (or export it on your laptop)")
 HEAD = {"X-API-Key": os.environ["OPENAQ_API_KEY"]}
 
 
@@ -32,10 +42,14 @@ def get(path, **params):
 locs = get("/locations", coordinates=f"{LAT},{LON}", radius=RADIUS_M, parameters_id=2, limit=100)["results"]
 locs = [l for l in locs if l.get("isMonitor")] or locs          # prefer reference monitors
 locs.sort(key=lambda l: l.get("distance") or 0)                  # nearest first
-print("Stations found:")
+if not locs:
+    sys.exit(f"No PM2.5 station within {RADIUS_M / 1000:.0f} km of {LAT}, {LON}")
+print(f"Stations found (history {DATE_FROM} to {DATE_TO}):")
 for l in locs:
-    print(f"  {l['id']:>8}  {l['name']}  ({l.get('provider', {}).get('name', '')})")
-station = locs[0]                     # nearest station; change the index to pick another one
+    km = (l.get("distance") or 0) / 1000
+    print(f"  {l['id']:>8}  {km:5.1f} km  {l['name']}  ({l.get('provider', {}).get('name', '')})")
+want = os.environ.get("STATION_ID", "").strip()
+station = next((l for l in locs if str(l["id"]) == want), locs[0])   # nearest, unless STATION_ID is set
 print(f"\nUsing: {station['name']} (id {station['id']})")
 
 # 2) its PM2.5 and PM10 sensors

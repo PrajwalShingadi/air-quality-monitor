@@ -45,6 +45,7 @@ I2C addresses: OLED 0x3C, MAX17048 0x36, INA219 0x40 (load) and 0x41 (solar), SH
 | `firmware/hw_test/` | Hardware test: checks each module as you wire it and names the wire to look at when one is missing |
 | `ml/` | Python: station data download (OpenAQ), sensor calibration, model training (Linear Regression, Random Forest, LSTM), hourly forecast |
 | `.github/workflows/forecast.yml` | Runs `ml/forecast.py` every hour |
+| `.github/workflows/train.yml` | "Train forecast model" button: station data download + model training |
 | `index.html` | Student web page (GitHub Pages) |
 | `tools/make_qr.py` | Printable QR sticker for the web page |
 | `tests/offline_test.py` | Tests the whole software chain on a laptop, no device or accounts needed |
@@ -110,6 +111,14 @@ Keys go only in GitHub Secrets and in `secrets.h` on your computer, never in cod
 
 **GitHub Pages:** Settings → Pages → Source "Deploy from a branch", branch `main`, folder `/ (root)`.
 The web page reads Channels 1 and 2 and shows labelled demo data until the monitor sends its first reading.
+
+## Train the forecast model
+
+Actions tab → **Train forecast model** → **Run workflow**. It downloads about 18 months of hourly PM2.5 / PM10
+from the nearest CPCB station (OpenAQ, using the `OPENAQ_API_KEY` secret), trains the persistence baseline,
+Linear Regression, Random Forest and LSTM, shows the comparison table in the run summary, and saves the best
+model in `ml/models/`, where the hourly forecast picks it up. The station data is attached to the run as
+`station-data` for the calibration step. Run it again later with your own device data to retrain.
 
 ## Test the software without hardware
 

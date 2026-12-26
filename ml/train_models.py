@@ -98,6 +98,8 @@ try:
     joblib.dump(scaler, "models/scaler.joblib")
 except ImportError:
     print("Skipping LSTM (TensorFlow not installed, or SKIP_LSTM=1)")
+except Exception as e:                                # a TensorFlow problem must not stop the other models
+    print(f"LSTM failed and was left out: {type(e).__name__}: {e}")
 
 # ---------------- 3. Compare and save the best ----------------
 table = pd.DataFrame(results).set_index("model").round(2)

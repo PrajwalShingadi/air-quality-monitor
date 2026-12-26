@@ -1,0 +1,85 @@
+name: Train forecast model
+
+# Press "Run workflow" in the Actions tab. It downloads the nearest CPCB station's
+# hourly PM2.5 / PM10 history from OpenAQ, trains and compares the models, and saves
+# the best one in ml/models/, where the hourly forecast job picks it up.
+on:
+  workflow_dispatch:
+    inputs:
+      lstm:
+        description: "Also train the LSTM (slower, needs TensorFlow)"
+        type: boolean
+        default: true
+      days:
+        description: "Days of station history to download"
+        default: "540"
+      station_id:
+        description: "OpenAQ station id (leave empty for the nearest one)"
+        default: ""
+
+permissions:
+  contents: write          # to save the trained model back to the repository
+
+concurrency:
+  group: train
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python packages
+        run: |
+          pip install -r ml/requirements-forecast.txt
+          if [ "${{ inputs.lstm }}" = "true" ]; then pip install tensorflow-cpu; fi
+
+      - name: Download station data from OpenAQ
+        working-directory: ml
+        run: python get_station_data.py
+        env:
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+          DAYS: ${{ inputs.days }}
+          STATION_ID: ${{ inputs.station_id }}
+
+      - name: Train and compare models
+        working-directory: ml
+        run: python train_models.py
+        env:
+          SKIP_LSTM: ${{ inputs.lstm && '0' || '1' }}
+
+      - name: Write the results table to the run summary
+        working-directory: ml
+        run: |
+          cp results.csv models/results.csv
+          {
+            echo "## Model comparison (lower MAE is better)"
+            echo '```'
+            python -c "import pandas as pd; print(pd.read_csv('results.csv').to_string(index=False))"
+            echo '```'
+            echo "Saved model: $(python -c "import json; m = json.load(open('models/meta.json')); print(m['model'], '- average MAE', m.get('mae_avg'))")"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the station data for calibration (download it from this run)
+        uses: actions/upload-artifact@v4
+        with:
+          name: station-data
+          path: ml/station_hourly.csv
+          retention-days: 90
+
+      - name: Save the trained model to the repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ml/models
+          if git diff --cached --quiet; then echo "Model unchanged"; exit 0; fi
+          git commit -m "Retrain forecast model on station data to $(date -u +%F)"
+          git pull --rebase
+          git push
