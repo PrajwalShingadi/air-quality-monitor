@@ -108,6 +108,7 @@ bool isNight() {
 }
 uint32_t nextBoundaryAfter(uint32_t t) { return (t / READING_INTERVAL_S + 1) * READING_INTERVAL_S; }
 String fmt(float v, int decimals) { return isnan(v) ? String("") : String(v, decimals); }
+String dash(float v, int decimals) { return isnan(v) ? String("--") : String(v, decimals); }   // for the screen
 
 String isoTime(uint32_t ts) {
   time_t t = ts; struct tm g; gmtime_r(&t, &g);
@@ -422,18 +423,27 @@ void updateDisplay() {
     display.display();
     return;
   }
+  // 128 x 64 px, 21 characters a line at size 1. Rows 0-15 hold only the top line, so on
+  // two-colour (yellow/blue) modules the big number never straddles the colour boundary.
   uint32_t local = nowUtc() + TZ_OFFSET_S;
-  display.printf("AQI %-12s%02lu:%02lu\n", isnan(lastAqi) ? "warming up" : aqiCategoryName(aqiCategory(lastAqi)),
+  display.printf("AQI %-12s%02lu:%02lu", isnan(lastAqi) ? "warming up" : aqiCategoryName(aqiCategory(lastAqi)),
                  (unsigned long)((local / 3600) % 24), (unsigned long)((local / 60) % 60));
+  // Rows 16-39: AQI in big digits, temperature and humidity beside it
   display.setTextSize(3);
-  display.setCursor(0, 11);
+  display.setCursor(0, 16);
   if (isnan(lastAqi)) display.print("--"); else display.print((int)lastAqi);
   display.setTextSize(1);
-  display.setCursor(0, 38);
-  display.printf("PM2.5 %s  PM10 %s\n", fmt(lastPm25, 0).c_str(), fmt(lastPm10, 0).c_str());
-  display.printf("CO %s NOx %s VOC %s\n", fmt(lastCo, 1).c_str(), fmt(lastNox, 0).c_str(), fmt(lastVoc, 0).c_str());
+  display.setCursor(74, 18);
+  display.printf("T %sC", dash(lastT, 1).c_str());
+  display.setCursor(74, 30);
+  display.printf("RH %s%%", dash(lastRh, 0).c_str());
+  // Rows 40-63: the other readings and the device state (each line kept to 21 characters)
+  display.setCursor(0, 40);
+  display.printf("PM2.5 %s  PM10 %s\n", dash(lastPm25, 0).c_str(), dash(lastPm10, 0).c_str());
+  display.printf("CO %s NOx %s VOC %s\n", dash(lastCo, (!isnan(lastCo) && lastCo >= 10) ? 0 : 1).c_str(),
+                 dash(lastNox, 0).c_str(), dash(lastVoc, 0).c_str());
   display.printf("WiFi %s Bat %s%% Q%u", WiFi.status() == WL_CONNECTED ? "ok" : "--",
-                 fmt(lastBattPct, 0).c_str(), (unsigned)airQueued);
+                 dash(lastBattPct, 0).c_str(), airQueued > 999 ? 999u : (unsigned)airQueued);
   display.display();
 }
 
