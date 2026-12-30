@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dr. AIT Campus Air Quality</title>
-<meta name="description" content="Live air quality, a 6-hour forecast and health advice from the Dr. AIT campus air monitor">
+<meta name="description" content="Live air quality, trends, a 6-hour forecast and health advice from the Dr. AIT campus air monitor">
 <meta name="theme-color" id="theme-color" content="#C9D1CC">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2300B050'/%3E%3Cpath d='M9 18c3-6 11-6 14 0' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,6 +18,8 @@
     --ink: #17201C;
     --muted: #56635D;
     --rule: #D9E0DC;
+    --bad: #B42318;          /* a pollutant went up */
+    --better: #1E7B34;       /* a pollutant went down */
     --field: #C9D1CC;        /* set by script to the CPCB category colour */
     --field-ink: #17201C;
     /* CPCB AQI colour scale */
@@ -25,7 +27,7 @@
     --poor: #FF9900; --verypoor: #FF0000; --severe: #C00000;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --paper: #0F1412; --card: #171E1B; --ink: #E5ECE8; --muted: #9AA8A1; --rule: #2A3530; }
+    :root { --paper: #0F1412; --card: #171E1B; --ink: #E5ECE8; --muted: #9AA8A1; --rule: #2A3530; --bad: #FF8A7A; --better: #6FD08C; }
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -56,7 +58,9 @@
     font-size: clamp(96px, 28vw, 184px); font-weight: 800; line-height: .9;
     letter-spacing: -0.04em; margin: 8px 0 6px; font-variant-numeric: tabular-nums;
   }
+  .cat-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
   .category { font-size: clamp(26px, 4vw, 34px); font-weight: 800; margin: 0; line-height: 1.15; }
+  .hero-trend { margin: 0; font-size: 16px; font-weight: 600; opacity: .9; }
   .advice { font-size: 19px; margin: 8px 0 20px; max-width: 36ch; }
 
   /* AQI ruler: where the number sits on the 0-500 CPCB scale */
@@ -83,54 +87,90 @@
              border-radius: 8px; margin-top: 16px; font-size: 15px; }
   .offline.show { display: block; }
 
-  /* ---------- the board of cards below ---------- */
+  /* ---------- the board of cards ---------- */
+  /* phone: one column in reading order; tablet: wide cards; desktop: two columns */
   .board { display: grid; gap: 14px; padding-top: 18px; padding-bottom: 8px;
-           grid-template-areas: "fc" "chart" "read" "side"; }
+           grid-template-areas: "fc" "read" "trend" "pat" "side"; }
   @media (min-width: 700px) {
-    .board { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "fc fc" "chart chart" "read side"; gap: 20px; padding-top: 28px; }
+    .board { gap: 20px; padding-top: 28px; }
   }
   @media (min-width: 1000px) {
-    .board { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: "fc chart" "read side"; }
+    .board { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+             grid-template-areas: "fc read" "side trend" "pat pat"; }
   }
   .card { background: var(--card); border: 1px solid var(--rule); border-radius: 16px; padding: 18px 18px 20px; min-width: 0; }
   @media (min-width: 700px) { .card { padding: 22px 24px 24px; } }
-  .side { grid-area: side; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-  @media (min-width: 700px) { .side { gap: 20px; } }
   h2 { font-size: 20px; margin: 0 0 14px; line-height: 1.25; }
+  h3 { font-size: 16px; margin: 0 0 8px; line-height: 1.3; }
+  .note { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
+  svg.chart { width: 100%; height: auto; display: block; }
+  svg.chart text { fill: var(--muted); font-size: 12px; font-family: inherit; }
+  svg.chart .ink { fill: var(--ink); font-weight: 600; }
+  svg.chart .tip-bg { fill: var(--ink); }
+  svg.chart .tip-tx { fill: var(--paper); font-weight: 600; font-size: 13px; }
+  .hover { cursor: crosshair; touch-action: pan-y; }
 
+  /* forecast */
   .fc-card { grid-area: fc; display: flex; flex-direction: column; }
   .forecast { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .fc { border-top: 6px solid var(--rule); padding-top: 8px; min-width: 0; }
   .fc .when { font-size: 14px; color: var(--muted); }
-  .fc .val { font-size: clamp(28px, 7vw, 46px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .fc .val { font-size: clamp(28px, 7vw, 40px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
   .fc .cat { font-size: 15px; }
   .fc .delta { font-size: 13px; color: var(--muted); }
-  .outlook { font-size: 17px; font-weight: 600; margin: 16px 0 0; }
-  .note { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
-  .fc-card .note { margin-top: auto; padding-top: 12px; }
-  @media (min-width: 1000px) { .fc { padding-top: 12px; } .fc .cat { font-size: 16px; } .outlook { margin-top: 22px; } }
+  .fc-mini { margin-top: 14px; }
+  .outlook { font-size: 17px; font-weight: 600; margin: 12px 0 0; }
+  .fc-card .note { margin-top: auto; padding-top: 10px; }
 
-  .chart-card { grid-area: chart; }
-  .chart-box { position: relative; touch-action: pan-y; }
-  svg.chart { width: 100%; height: auto; display: block; cursor: crosshair; }
-  svg.chart text { fill: var(--muted); font-size: 12px; font-family: inherit; }
-  svg.chart .tip-bg { fill: var(--ink); }
-  svg.chart .tip-tx { fill: var(--paper); font-weight: 600; font-size: 13px; }
-
+  /* readings with a 24 h sparkline and the change over the last hour */
   .read-card { grid-area: read; }
-  dl.readings { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 0; }
-  dl.readings dt, dl.readings dd { padding: 10px 0; border-top: 1px solid var(--rule); margin: 0; }
-  dl.readings dt small { display: block; font-size: 13px; color: var(--muted); line-height: 1.3; }
-  dl.readings dd { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 12px; }
-  dl.readings dd small { font-weight: 400; color: var(--muted); }
+  .rrow { display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(84px, auto); align-items: center; gap: 12px;
+          padding: 9px 0; border-top: 1px solid var(--rule); }
+  .rl { min-width: 0; }
+  .rl small { display: block; font-size: 13px; color: var(--muted); line-height: 1.3; }
+  .spark { width: 84px; height: 30px; display: block; color: var(--muted); }
+  .rv { text-align: right; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rv small { font-weight: 400; color: var(--muted); }
+  .chg { display: block; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .chg.bad { color: var(--bad); } .chg.better { color: var(--better); }
 
+  /* trends */
+  .trend-card { grid-area: trend; }
+  .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
+  .card-head h2 { margin: 0; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 12px; padding: 3px; gap: 2px; }
+  .seg button { font: inherit; font-size: 15px; font-weight: 600; border: 0; background: transparent; color: var(--muted);
+                padding: 8px 14px; border-radius: 9px; cursor: pointer; min-height: 40px; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px 12px; padding: 2px 18px; }
+  .chips::-webkit-scrollbar { display: none; }
+  @media (min-width: 700px) { .chips { flex-wrap: wrap; overflow: visible; margin: 0 0 12px; padding: 2px 0; } }
+  .chip { font: inherit; font-size: 15px; border: 1px solid var(--rule); background: transparent; color: var(--ink);
+          border-radius: 999px; padding: 8px 15px; min-height: 42px; white-space: nowrap; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600; }
+  .tstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-top: 14px; }
+  @media (min-width: 560px) { .tstats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .tstat { border-left: 3px solid var(--rule); padding-left: 10px; }
+  .tstat .k { font-size: 13px; color: var(--muted); }
+  .tstat .v { font-size: 22px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .tstat .v small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 2px; }
+  .tstat .s { font-size: 13px; color: var(--muted); }
+
+  /* patterns */
+  .pat-card { grid-area: pat; }
+  .pat-grid { display: grid; gap: 24px; }
+  @media (min-width: 700px) { .pat-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 36px; } }
+
+  /* status + alerts */
+  .side { grid-area: side; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  @media (min-width: 700px) and (max-width: 999px) { .side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } }
+  @media (min-width: 1000px) { .side { gap: 20px; } }
   .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
   .stat .k { font-size: 14px; color: var(--muted); }
   .stat .v { font-size: 24px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
   .stat .s { font-size: 14px; color: var(--muted); }
   .meter { height: 6px; border-radius: 3px; background: var(--rule); margin-top: 6px; overflow: hidden; }
   .meter i { display: block; height: 100%; width: 0; background: var(--good); transition: width .6s ease; }
-
   .alerts p { margin: 0 0 16px; }
   .btn {
     display: inline-flex; align-items: center; gap: 10px; min-height: 48px;
@@ -155,7 +195,7 @@
       <div>
         <p class="label">Air Quality Index (AQI), CPCB scale</p>
         <div class="number" id="aqi" aria-live="polite">--</div>
-        <p class="category" id="category">&nbsp;</p>
+        <div class="cat-row"><p class="category" id="category">&nbsp;</p><p class="hero-trend" id="hero-trend"></p></div>
         <p class="advice" id="advice">&nbsp;</p>
         <div class="ruler" aria-hidden="true">
           <div class="bands">
@@ -186,21 +226,45 @@
       <div class="fc"><div class="when">In 3 hours</div><div class="val">--</div><div class="cat">&nbsp;</div><div class="delta">&nbsp;</div></div>
       <div class="fc"><div class="when">In 6 hours</div><div class="val">--</div><div class="cat">&nbsp;</div><div class="delta">&nbsp;</div></div>
     </div>
+    <div class="fc-mini" id="fc-box"><svg class="chart" id="fc-chart" viewBox="0 0 400 130" role="img" aria-label="AQI now and forecast for the next 6 hours"></svg></div>
     <p class="outlook" id="outlook"></p>
     <p class="note" id="model-note">Forecast by a machine learning model, updated every hour.</p>
   </section>
 
-  <section class="card chart-card" aria-labelledby="h-chart">
-    <h2 id="h-chart">Last 24 hours</h2>
-    <div class="chart-box" id="chart-box">
-      <svg class="chart" id="chart" viewBox="0 0 520 220" role="img" aria-label="AQI over the last 24 hours"></svg>
-    </div>
-    <p class="note" id="chart-summary">Hourly averages. Point at or tap the line to see each hour.</p>
-  </section>
-
   <section class="card read-card" aria-labelledby="h-read">
     <h2 id="h-read">What the sensors measure</h2>
-    <dl class="readings" id="readings"></dl>
+    <div class="rows" id="rows"></div>
+    <p class="note">Lines show the last 24 hours. Changes compare with an hour ago.</p>
+  </section>
+
+  <section class="card trend-card" aria-labelledby="h-trend">
+    <div class="card-head">
+      <h2 id="h-trend">Trends</h2>
+      <div class="seg" role="group" aria-label="Time range" id="range">
+        <button type="button" data-range="24h" aria-pressed="true">24 hours</button>
+        <button type="button" data-range="7d" aria-pressed="false">7 days</button>
+      </div>
+    </div>
+    <div class="chips" role="group" aria-label="Measurement" id="chips"></div>
+    <div id="trend-box"><svg class="chart hover" id="trend-chart" viewBox="0 0 600 260" role="img" aria-label="Trend chart"></svg></div>
+    <div class="tstats" id="tstats"></div>
+    <p class="note" id="trend-note">Point at or tap the line to see each value.</p>
+  </section>
+
+  <section class="card pat-card" aria-labelledby="h-pat">
+    <h2 id="h-pat">Patterns</h2>
+    <div class="pat-grid">
+      <div>
+        <h3>Daily average AQI, last 7 days</h3>
+        <div id="days-box"><svg class="chart" id="days-chart" viewBox="0 0 400 180" role="img" aria-label="Daily average AQI for the last 7 days"></svg></div>
+        <p class="note" id="days-note"></p>
+      </div>
+      <div>
+        <h3>A typical day: average AQI by hour</h3>
+        <div id="hours-box"><svg class="chart" id="hours-chart" viewBox="0 0 600 180" role="img" aria-label="Average AQI for each hour of the day"></svg></div>
+        <p class="note" id="hours-note"></p>
+      </div>
+    </div>
   </section>
 
   <div class="side">
@@ -251,14 +315,31 @@ const CATS = [
   { max: 400, name: "Very Poor",    color: "#FF0000", ink: "#17201C", advice: "Stay indoors as much as you can. Wear an N95 mask if you go out." },
   { max: 500, name: "Severe",       color: "#C00000", ink: "#FFFFFF", advice: "Avoid going outside and keep windows closed." },
 ];
+// One entry per measurement. bands: CPCB breakpoints, drawn behind the line in the category colours.
+// worse: a rise is bad news (coloured red), so a fall is coloured green. step: smallest change worth showing.
+const METRICS = {
+  aqi:  { f: "field7", chip: "AQI",         name: "AQI",             unit: "",      dp: 0, bands: [50, 100, 200, 300, 400, 500], worse: true, step: 3 },
+  pm25: { f: "field1", chip: "PM2.5",       name: "Fine dust",       sub: "PM2.5", unit: "µg/m³", dp: 0, bands: [30, 60, 90, 120, 250, 500], worse: true, step: 1 },
+  pm10: { f: "field2", chip: "PM10",        name: "Coarse dust",     sub: "PM10",  unit: "µg/m³", dp: 0, bands: [50, 100, 250, 350, 430, 600], worse: true, step: 2 },
+  co:   { f: "field3", chip: "CO",          name: "Carbon monoxide", sub: "CO", unit: "ppm", dp: 1, worse: true, step: 0.1 },
+  nox:  { f: "field4", chip: "NOx",         name: "Traffic gases",   sub: "NOx index · 1 is usual", unit: "", dp: 0, worse: true, step: 1 },
+  voc:  { f: "field8", chip: "VOC",         name: "Other gases",     sub: "VOC index · 100 is usual", unit: "", dp: 0, worse: true, step: 5 },
+  temp: { f: "field5", chip: "Temperature", name: "Temperature",     unit: "°C",    dp: 1, step: 0.3 },
+  rh:   { f: "field6", chip: "Humidity",    name: "Humidity",        unit: "%",     dp: 0, step: 2 },
+};
+const ROWS = ["pm25", "pm10", "co", "nox", "voc", "temp", "rh"];
+const HOUR = 3600000;
 const catIndex = a => { const i = CATS.findIndex(c => a <= c.max); return i < 0 ? CATS.length - 1 : i; };
 const catOf = a => CATS[catIndex(a)];
 const $ = id => document.getElementById(id);
 const num = v => (v === null || v === undefined || v === "" || isNaN(+v)) ? null : +v;
 const fix = (v, dp) => num(v) === null ? "--" : (+v).toFixed(dp);
 const hhmm = t => new Date(t).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
+const dayHm = t => `${new Date(t).toLocaleDateString("en-IN", { weekday: "short" })} ${hhmm(t)}`;
+const withUnit = (v, m) => `${v}${m.unit ? (m.unit === "%" || m.unit === "°C" ? "" : " ") + m.unit : ""}`;
 const DEMO = new URLSearchParams(location.search).has("demo") || CONFIG.dataChannel.startsWith("YOUR");
 let demoNote = DEMO ? " (demo data)" : "";
+const S = { raw: [], week: null, weekAt: 0, fc: null, metric: "aqi", range: "24h", aqiNow: null, fcVals: null };
 
 function ago(date) {
   const m = Math.round((Date.now() - date) / 60000);
@@ -266,24 +347,33 @@ function ago(date) {
   if (m < 60) return `${m} minute${m === 1 ? "" : "s"} ago`;
   const h = Math.round(m / 60);
   if (h < 48) return `${h} hour${h === 1 ? "" : "s"} ago`;
-  const d = Math.round(h / 24);
-  return `${d} days ago`;
+  return `${Math.round(h / 24)} days ago`;
 }
 
 // ---------- demo data so the page can be previewed before the device exists ----------
+function demoRow(t, dayFactor, wobble) {
+  const h = t.getHours() + t.getMinutes() / 60;
+  const d9 = Math.min((h - 9 + 24) % 24, (9 - h + 24) % 24), d21 = Math.min((h - 21 + 24) % 24, (21 - h + 24) % 24);
+  const peak = 0.7 * Math.exp(-(d9 * d9) / 6) + Math.exp(-(d21 * d21) / 8);
+  const pm25 = (38 + 22 * Math.exp(-(d9 * d9) / 6) + 30 * Math.exp(-(d21 * d21) / 8)) * dayFactor + wobble;
+  const aqi = pm25 <= 30 ? pm25 * 50 / 30 : pm25 <= 60 ? 50 + (pm25 - 30) * 50 / 30 : 100 + (pm25 - 60) * 100 / 30;
+  const sun = Math.sin(2 * Math.PI * (h - 9) / 24);
+  return { created_at: t.toISOString(), field1: pm25.toFixed(1), field2: (pm25 * 1.8).toFixed(1),
+           field3: (0.35 + 0.5 * peak * dayFactor).toFixed(2), field4: (1 + 3 * peak).toFixed(0),
+           field5: (24 + 5 * sun).toFixed(1), field6: (70 - 15 * sun).toFixed(0), field7: aqi.toFixed(0),
+           field8: (95 + 25 * peak).toFixed(0) };
+}
 function demoData() {
-  const now = Date.now(), feeds = [];
-  for (let i = 300; i >= 0; i--) {
-    const t = new Date(now - i * 5 * 60000), h = t.getHours() + t.getMinutes() / 60;
-    const d9 = Math.min((h - 9 + 24) % 24, (9 - h + 24) % 24), d21 = Math.min((h - 21 + 24) % 24, (21 - h + 24) % 24);
-    const pm25 = 38 + 22 * Math.exp(-(d9 * d9) / 6) + 30 * Math.exp(-(d21 * d21) / 8) + 4 * Math.sin(i);
-    const aqi = pm25 <= 30 ? pm25 * 50 / 30 : pm25 <= 60 ? 50 + (pm25 - 30) * 50 / 30 : 100 + (pm25 - 60) * 100 / 30;
-    feeds.push({ created_at: t.toISOString(), field1: pm25.toFixed(1), field2: (pm25 * 1.8).toFixed(1),
-                 field3: "0.6", field4: "2", field5: "27.4", field6: "63", field7: aqi.toFixed(0), field8: "104" });
+  const now = Date.now(), feeds = [], week = [];
+  for (let i = 300; i >= 0; i--) feeds.push(demoRow(new Date(now - i * 5 * 60000), 1, 3 * Math.sin(i / 7) + 1.2 * Math.sin(i / 2.3)));
+  const start = Math.floor(now / HOUR) * HOUR - 167 * HOUR;
+  for (let i = 0; i < 168; i++) {
+    const day = Math.floor(i / 24);
+    week.push(demoRow(new Date(start + i * HOUR), 0.85 + 0.2 * Math.sin(day * 1.7), 3 * Math.sin(i / 2.7)));
   }
   const last = +feeds[feeds.length - 1].field7;
   return {
-    feeds,
+    feeds, week,
     forecast: { field1: last + 6, field2: last + 21, field3: last - 9, field5: "2", field7: "10.4" },
     health: { created_at: new Date(now - 2 * 60000).toISOString(), field1: "3.98", field2: "87", field3: "0.92",
               field4: "4.6", field5: "-61", field6: "0" },
@@ -291,29 +381,84 @@ function demoData() {
 }
 
 async function load() {
-  let feeds, fc, health;
+  let feeds, fc, health, week = S.week;
   if (DEMO) {
-    ({ feeds, forecast: fc, health } = demoData());
+    ({ feeds, forecast: fc, health, week } = demoData());
   } else {
     const base = "https://api.thingspeak.com/channels/";
     const last = ch => (!ch || ch.startsWith("YOUR")) ? null :
       fetch(`${base}${ch}/feeds/last.json`).then(r => r.json()).catch(() => null);
-    const [d, f, h] = await Promise.all([
+    const needWeek = !S.week || Date.now() - S.weekAt > 10 * 60000;      // the 7-day history only every 10 minutes
+    const [d, f, h, w] = await Promise.all([
       fetch(`${base}${CONFIG.dataChannel}/feeds.json?results=300`).then(r => r.json()),
       last(CONFIG.forecastChannel), last(CONFIG.healthChannel),
+      needWeek ? fetch(`${base}${CONFIG.dataChannel}/feeds.json?days=7&average=60&timezone=Asia%2FKolkata`)
+                   .then(r => r.json()).then(j => j.feeds || null).catch(() => null) : null,
     ]);
     feeds = d.feeds || []; fc = f; health = h;
+    if (needWeek && w) { week = w; S.weekAt = Date.now(); }
     demoNote = "";
     if (!feeds.length) {             // channel exists but the monitor hasn't uploaded yet
-      ({ feeds, forecast: fc, health } = demoData());
+      ({ feeds, forecast: fc, health, week } = demoData());
       demoNote = " (demo data until the monitor sends its first reading)";
     }
   }
-  render(feeds, fc);
+  S.raw = feeds; S.fc = fc; S.week = week;
+  render();
   renderStatus(health);
 }
 
-function render(feeds, fc) {
+// ---------- helpers for series ----------
+function bucket(feeds, field, minutes) {               // average into fixed time buckets
+  const size = minutes * 60000, m = new Map();
+  (feeds || []).forEach(f => {
+    const v = num(f[field]); if (v === null) return;
+    const k = Math.floor(new Date(f.created_at) / size) * size;
+    if (!m.has(k)) m.set(k, [0, 0]); const a = m.get(k); a[0] += v; a[1]++;
+  });
+  return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([t, a]) => ({ t, v: a[0] / a[1] }));
+}
+function valueAgo(feeds, field, ms) {                  // the reading closest to "ms" before the latest one
+  const pts = feeds.filter(f => num(f[field]) !== null);
+  if (pts.length < 2) return null;
+  const target = new Date(pts[pts.length - 1].created_at) - ms;
+  let best = null, bd = Infinity;
+  pts.forEach(f => { const d = Math.abs(new Date(f.created_at) - target); if (d < bd) { bd = d; best = f; } });
+  return bd <= 15 * 60000 ? num(best[field]) : null;
+}
+function change(m, now, before) {                      // text and colour for "since an hour ago"
+  if (now === null || before === null) return { text: "\u00a0", cls: "", title: "" };
+  const d = now - before;
+  if (Math.abs(d) < m.step) return { text: "Steady", cls: "", title: "About the same as an hour ago" };
+  const up = d > 0, amount = Math.abs(d).toFixed(m.dp);
+  return { text: `${up ? "▲" : "▼"} ${amount}`, cls: m.worse ? (up ? "bad" : "better") : "",
+           title: `${up ? "Up" : "Down"} ${withUnit(amount, m)} since an hour ago` };
+}
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))), n = x / p; return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function tooltip(px, py, label, W, R) {
+  const tw = label.length * 7.1 + 18, th = 26;
+  const tx = Math.min(Math.max(px - tw / 2, 4), W - R - tw), ty = Math.max(py - th - 12, 2);
+  return `<circle cx="${px}" cy="${py}" r="6" fill="var(--card)" stroke="currentColor" stroke-width="2.5"/>` +
+         `<rect class="tip-bg" x="${tx}" y="${ty}" width="${tw}" height="${th}" rx="6"/>` +
+         `<text class="tip-tx" x="${tx + tw / 2}" y="${ty + 17}" text-anchor="middle">${esc(label)}</text>`;
+}
+function attachHover(svg) {
+  const at = e => {
+    const hs = svg._hits; if (!hs || !hs.length) return;
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * (svg._W / r.width);
+    let b = 0, bd = Infinity; hs.forEach((h, i) => { const d = Math.abs(h.x - px); if (d < bd) { bd = d; b = i; } });
+    svg._draw(b);
+  };
+  svg.addEventListener("pointermove", at);
+  svg.addEventListener("pointerdown", at);
+  svg.addEventListener("pointerleave", e => { if (e.pointerType !== "touch" && svg._draw) svg._draw(); });   // a lifted finger keeps the readout
+}
+
+// ---------- main render ----------
+function render() {
+  const feeds = S.raw, fc = S.fc;
   $("place").textContent = CONFIG.placeName;
   $("telegram").href = CONFIG.telegramLink;
   if (!feeds.length) { $("updated").textContent = "No readings yet. The device may still be warming up."; return; }
@@ -334,6 +479,8 @@ function render(feeds, fc) {
   $("advice").textContent = c ? c.advice : "";
   $("marker").style.left = `${Math.min(aqi || 0, 500) / 5}%`;
   $("updated").textContent = `Updated ${ago(when)}${demoNote}`;
+  const hc = change(METRICS.aqi, aqi, valueAgo(feeds, "field7", HOUR));
+  $("hero-trend").textContent = hc.text === "\u00a0" ? "" : hc.text === "Steady" ? "Steady over the last hour" : `${hc.text} in the last hour`;
   $("t-pm25").textContent = fix(latest.field1, 0);
   $("t-pm10").textContent = fix(latest.field2, 0);
   $("t-temp").textContent = fix(latest.field5, 1);
@@ -343,9 +490,8 @@ function render(feeds, fc) {
   $("offline").classList.toggle("show", silentMin > CONFIG.offlineAfterMin);
   $("offline").textContent = `The monitor has not sent data since ${when.toLocaleString("en-IN", { hour: "numeric", minute: "2-digit", day: "numeric", month: "short" })}. These are its last readings.`;
 
-  // forecast
+  // forecast cards
   const fcVals = fc ? [num(fc.field1), num(fc.field2), num(fc.field3)] : [null, null, null];
-  const hours = [1, 3, 6];
   document.querySelectorAll("#forecast .fc").forEach((el, i) => {
     const v = fcVals[i], fcCat = v === null ? null : catOf(v);
     el.querySelector(".val").textContent = v === null ? "--" : Math.round(v);
@@ -354,27 +500,28 @@ function render(feeds, fc) {
     const dlt = (v === null || aqi === null) ? null : Math.round(v) - Math.round(aqi);
     el.querySelector(".delta").textContent = dlt === null ? "\u00a0" : dlt === 0 ? "Same as now" : `${dlt > 0 ? "+" : "−"}${Math.abs(dlt)} from now`;
   });
-  $("outlook").textContent = outlook(aqi, fcVals, hours);
+  $("outlook").textContent = outlook(aqi, fcVals, [1, 3, 6]);
   const models = { "0": "a simple rule (not enough data yet for the model)", "1": "a linear regression model",
                    "2": "a random forest model", "3": "an LSTM neural network" };
   if (fc && String(fc.field5) in models) {
     $("model-note").textContent = `Forecast by ${models[String(fc.field5)]}, updated every hour` +
       (num(fc.field7) !== null ? `. Typical error: about ±${Math.round(fc.field7)} AQI points.` : ".");
   }
+  S.aqiNow = aqi; S.fcVals = fcVals;
 
-  // readings
-  const rows = [
-    ["Fine dust", "PM2.5", latest.field1, "µg/m³", 1], ["Coarse dust", "PM10", latest.field2, "µg/m³", 1],
-    ["Carbon monoxide", "CO", latest.field3, "ppm", 1],
-    ["Traffic gases", "NOx index · 1 is usual", latest.field4, "", 0],
-    ["Other gases", "VOC index · 100 is usual", latest.field8, "", 0],
-    ["Temperature", "", latest.field5, "°C", 1], ["Humidity", "", latest.field6, "%", 0],
-  ];
-  $("readings").innerHTML = rows.map(([label, sub, v, unit, dp]) =>
-    `<dt>${label}${sub ? `<small>${sub}</small>` : ""}</dt><dd>${fix(v, dp)} <small>${unit}</small></dd>`).join("");
+  // readings with sparklines
+  $("rows").innerHTML = ROWS.map(k => {
+    const m = METRICS[k], now = num(latest[m.f]);
+    const ch = change(m, now, valueAgo(feeds, m.f, HOUR));
+    return `<div class="rrow"><div class="rl">${m.name}${m.sub ? `<small>${m.sub}</small>` : ""}</div>` +
+      `<svg class="spark" viewBox="0 0 84 30" aria-hidden="true">${spark(bucket(feeds, m.f, 60).slice(-24))}</svg>` +
+      `<div class="rv">${fix(now, m.dp)} <small>${m.unit}</small><span class="chg ${ch.cls}" title="${ch.title}">${ch.text}</span></div></div>`;
+  }).join("");
 
-  setChart(feeds);
+  drawAll();
 }
+
+function drawAll() { drawFc(); drawTrend(); drawPatterns(); }
 
 function outlook(aqi, vals, hours) {
   if (aqi === null || vals.every(v => v === null)) return "";
@@ -389,6 +536,193 @@ function outlook(aqi, vals, hours) {
   return `Expected to stay ${CATS[now].name} for the next few hours.`;
 }
 
+function spark(pts) {
+  if (pts.length < 2) return "";
+  const vs = pts.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
+  const x = i => 2 + i * (80 / (pts.length - 1)), y = v => 26 - (v - lo) / span * 22;
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.v).toFixed(1)}`).join(" ");
+  const lp = pts[pts.length - 1];
+  return `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>` +
+         `<circle cx="${x(pts.length - 1)}" cy="${y(lp.v)}" r="2.6" fill="var(--ink)"/>`;
+}
+
+// ---------- forecast mini chart: now, +1 h, +3 h, +6 h ----------
+function drawFc() {
+  const svg = $("fc-chart"), W = Math.max(240, Math.round($("fc-box").clientWidth || 400)), H = window.innerWidth >= 1000 ? 170 : 130, L = 26, R = 26, T = 26, B = 24;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const fv = S.fcVals || [];
+  const P = [{ h: 0, v: S.aqiNow, l: "Now" }, { h: 1, v: fv[0], l: "+1 h" }, { h: 3, v: fv[1], l: "+3 h" }, { h: 6, v: fv[2], l: "+6 h" }]
+    .filter(p => p.v !== null && p.v !== undefined);
+  if (P.length < 2) { svg.innerHTML = `<text x="0" y="${H / 2}">The forecast appears once the model has run.</text>`; return; }
+  const vs = P.map(p => p.v), lo = Math.max(0, Math.min(...vs) - 30), hi = Math.max(...vs) + 30;
+  const x = h => L + h / 6 * (W - L - R), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  let out = "";
+  [0, 50, 100, 200, 300, 400, 500].forEach((b, i, a) => {
+    if (i === a.length - 1) return;
+    const top = Math.min(a[i + 1], hi), bot = Math.max(b, lo); if (top <= bot) return;
+    out += `<rect x="0" y="${y(top)}" width="${W}" height="${y(bot) - y(top)}" fill="${CATS[i].color}" opacity=".16"/>`;
+  });
+  out += `<path d="${P.map((p, i) => `${i ? "L" : "M"}${x(p.h)} ${y(p.v)}`).join(" ")}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round"/>`;
+  P.forEach((p, i) => {
+    out += `<circle cx="${x(p.h)}" cy="${y(p.v)}" r="${i ? 6 : 7}" fill="${catOf(p.v).color}" stroke="currentColor" stroke-width="2"/>`;
+    out += `<text class="ink" x="${x(p.h)}" y="${y(p.v) - 12}" text-anchor="middle">${Math.round(p.v)}</text>`;
+    out += `<text x="${x(p.h)}" y="${H - 6}" text-anchor="middle">${p.l}</text>`;
+  });
+  svg.innerHTML = out;
+}
+
+// ---------- trends: any measurement, 24 hours or 7 days, with the AQI forecast ----------
+function trendSeries() {
+  const m = METRICS[S.metric];
+  if (S.range === "24h") {
+    const pts = bucket(S.raw, m.f, 15);
+    const end = pts.length ? pts[pts.length - 1].t : 0;
+    return pts.filter(p => p.t > end - 24 * HOUR);
+  }
+  return bucket(S.week && S.week.length ? S.week : S.raw, m.f, 60);
+}
+function catIndexFor(m, v) { const i = m.bands.findIndex(b => v <= b); return i < 0 ? m.bands.length - 1 : i; }
+function drawTrend(hover) {
+  const svg = $("trend-chart"), m = METRICS[S.metric];
+  const W = Math.max(260, Math.round($("trend-box").clientWidth || 600)), H = W < 560 ? 220 : 260;
+  const L = 40, R = 12, T = 22, B = 26, day = S.range === "7d";
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg._W = W;
+  svg._draw = i => drawTrend(i);
+  const pts = trendSeries();
+  const last = pts[pts.length - 1];
+  const fpts = (!day && S.metric === "aqi" && last && S.fcVals) ?
+    [1, 3, 6].map((h, i) => ({ t: last.t + h * HOUR, v: S.fcVals[i], f: true })).filter(p => p.v !== null) : [];
+  if (pts.length < 2) {
+    svg.innerHTML = `<text x="${L}" y="${H / 2}">Not enough data yet for this view.</text>`; svg._hits = [];
+    $("tstats").innerHTML = ""; return;
+  }
+  const all = pts.concat(fpts), vs = all.map(p => p.v);
+  let lo, hi;
+  if (m.bands) { lo = 0; hi = Math.max(...vs) * 1.12; }
+  else { const mn = Math.min(...vs), mx = Math.max(...vs), pad = Math.max((mx - mn) * 0.2, m.step * 3); lo = m.worse ? Math.max(0, mn - pad) : mn - pad; hi = mx + pad; }
+  const step = niceStep((hi - lo) / 4); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const t0 = pts[0].t, t1 = all[all.length - 1].t;
+  const x = t => L + (t - t0) / (t1 - t0) * (W - L - R), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  let out = "";
+  if (m.bands) [0].concat(m.bands).forEach((b, i, a) => {           // CPCB category bands
+    if (i === a.length - 1) return;
+    const top = Math.min(a[i + 1], hi), bot = Math.max(b, lo); if (top <= bot) return;
+    out += `<rect x="${L}" y="${y(top)}" width="${W - L - R}" height="${y(bot) - y(top)}" fill="${CATS[i].color}" opacity=".2"/>`;
+  });
+  const tickDp = step < 1 ? (step < 0.1 ? 2 : 1) : 0;
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    if (!m.bands) out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)" stroke-width="1"/>`;
+    out += `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(tickDp)}</text>`;
+  }
+  // time labels: every 3 or 6 hours, or every midnight
+  const labels = [];
+  if (day) {
+    const d = new Date(t0); d.setHours(24, 0, 0, 0);
+    for (let t = +d; t <= t1; t += 24 * HOUR) labels.push([t, new Date(t).toLocaleDateString("en-IN", W < 520 ? { weekday: "short" } : { weekday: "short", day: "numeric" })]);
+  } else {
+    const every = W >= 640 ? 3 : 6, d = new Date(t0); d.setMinutes(0, 0, 0);
+    for (let t = +d + HOUR; t <= t1; t += HOUR) if (new Date(t).getHours() % every === 0) labels.push([t, `${new Date(t).getHours()}:00`]);
+  }
+  labels.forEach(([t, s]) => {
+    const px = x(t); if (px < L + 14 || px > W - R - 14) return;
+    if (day) out += `<line x1="${px}" x2="${px}" y1="${T}" y2="${H - B}" stroke="var(--rule)" stroke-width="1"/>`;
+    out += `<text x="${px}" y="${H - 7}" text-anchor="middle">${s}</text>`;
+  });
+  // the line, broken where readings are missing
+  const gap = (day ? 60 : 15) * 60000 * 2.5;
+  let d = ""; pts.forEach((p, i) => { d += `${i && p.t - pts[i - 1].t <= gap ? "L" : "M"}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)} `; });
+  if (!m.bands) out += `<path d="${d} L${x(last.t).toFixed(1)} ${y(lo)} L${x(pts[0].t).toFixed(1)} ${y(lo)} Z" fill="currentColor" opacity=".06"/>`;
+  out += `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${day ? 2 : 2.5}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  if (fpts.length) {
+    const nx = x(last.t);
+    out += `<rect x="${nx}" y="${T}" width="${W - R - nx}" height="${H - T - B}" fill="var(--ink)" opacity=".05"/>`;
+    out += `<line x1="${nx}" x2="${nx}" y1="${T - 6}" y2="${H - B}" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3" opacity=".7"/>`;
+    out += `<text class="ink" x="${nx - 5}" y="${T - 8}" text-anchor="end">Now</text><text x="${nx + 5}" y="${T - 8}">Forecast</text>`;
+    out += `<path d="M${nx} ${y(last.v)} ${fpts.map(p => `L${x(p.t)} ${y(p.v)}`).join(" ")}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round"/>`;
+    fpts.forEach(p => { out += `<circle cx="${x(p.t)}" cy="${y(p.v)}" r="4" fill="var(--card)" stroke="currentColor" stroke-width="2"/>`; });
+  }
+  out += `<circle cx="${x(last.t)}" cy="${y(last.v)}" r="4.5" fill="currentColor"/>`;
+  svg._hits = all.map(p => ({ x: x(p.t) }));
+  if (hover !== undefined && all[hover]) {
+    const p = all[hover], px = x(p.t), py = y(p.v);
+    const val = withUnit((+p.v).toFixed(m.dp), m);
+    const label = `${p.f ? "Forecast " : ""}${day ? dayHm(p.t) : hhmm(p.t)} · ${S.metric === "aqi" ? `AQI ${val} · ${catOf(p.v).name}` : val}`;
+    out += `<line x1="${px}" y1="${T}" x2="${px}" y2="${H - B}" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3" opacity=".5"/>`;
+    out += tooltip(px, py, label, W, R);
+  }
+  svg.innerHTML = out;
+
+  // summary numbers for what is on screen (actual readings only)
+  const avg = pts.reduce((s, p) => s + p.v, 0) / pts.length;
+  const hiP = pts.reduce((a, b) => b.v > a.v ? b : a), loP = pts.reduce((a, b) => b.v < a.v ? b : a);
+  const tf = day ? dayHm : hhmm, f = v => (+v).toFixed(m.dp), u = m.unit ? `<small>${m.unit}</small>` : "";
+  const col = v => m.bands ? CATS[Math.min(catIndexFor(m, v), 5)].color : "";
+  const box = (k, v, s, color) => `<div class="tstat"${color ? ` style="border-left-color:${color}"` : ""}><div class="k">${k}</div><div class="v">${v}${u}</div><div class="s">${s}</div></div>`;
+  $("tstats").innerHTML = box("Latest", f(last.v), tf(last.t), col(last.v)) + box("Average", f(avg), day ? "over 7 days" : "over 24 hours", col(avg)) +
+    box("Highest", f(hiP.v), tf(hiP.t), col(hiP.v)) + box("Lowest", f(loP.v), tf(loP.t), col(loP.v));
+  svg.setAttribute("aria-label", `${m.name} over the last ${day ? "7 days" : "24 hours"}: average ${f(avg)}, highest ${f(hiP.v)} at ${tf(hiP.t)}, lowest ${f(loP.v)} at ${tf(loP.t)}`);
+  $("trend-note").textContent = day && !(S.week && S.week.length > 30)
+    ? "The 7-day view fills in as the monitor collects more days of data. Point at or tap the line to see each value."
+    : `${day ? "Hourly averages" : "15-minute averages"}. Point at or tap the line to see each value.`;
+}
+
+// ---------- patterns: daily averages and the typical day (AQI) ----------
+function drawBars(svgId, boxId, items, o) {
+  const svg = $(svgId), W = Math.max(220, Math.round($(boxId).clientWidth || 400)), H = 180, L = 4, R = 4, T = o.values ? 22 : 8, B = 24;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  if (!items.length) { svg.innerHTML = `<text x="0" y="${H / 2}">${o.empty}</text>`; return; }
+  const top = Math.max(100, ...items.map(i => i.v)) * 1.05, slot = (W - L - R) / items.length, bw = Math.max(3, slot * (1 - o.gap));
+  const y = v => T + (1 - v / top) * (H - T - B);
+  let out = "";
+  [50, 100, 200, 300].forEach(v => { if (v < top) out += `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>`; });
+  items.forEach((it, i) => {
+    const cx = L + slot * i + slot / 2;
+    if (it.v > 0) out += `<rect x="${cx - bw / 2}" y="${y(it.v)}" width="${bw}" height="${y(0) - y(it.v)}" rx="${Math.min(4, bw / 3)}" fill="${catOf(it.v).color}" stroke="currentColor" stroke-opacity=".25"><title>${esc(it.title)}</title></rect>`;
+    if (o.values && it.v > 0) out += `<text class="ink" x="${cx}" y="${y(it.v) - 6}" text-anchor="middle">${Math.round(it.v)}</text>`;
+    const lw = (it.label || "").length * 7, anchor = cx - lw / 2 < 0 ? "start" : cx + lw / 2 > W ? "end" : "middle";
+    const lx = anchor === "start" ? Math.max(0, cx - bw / 2) : anchor === "end" ? Math.min(W, cx + bw / 2) : cx;
+    if (it.label) out += `<text x="${lx}" y="${H - 7}" text-anchor="${anchor}"${it.strong ? ' class="ink"' : ""}>${esc(it.label)}</text>`;
+  });
+  svg.innerHTML = out;
+}
+const pad2 = h => String(h).padStart(2, "0");
+function drawPatterns() {
+  const src = S.week && S.week.length ? S.week : S.raw;
+  const hourly = bucket(src, "field7", 60);
+  // daily averages for the last 7 local dates
+  const byDay = new Map();
+  hourly.forEach(p => { const k = new Date(p.t).toLocaleDateString("en-CA"); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(p); });
+  const today = new Date().toLocaleDateString("en-CA");
+  const days = [...byDay.entries()].sort().slice(-7).filter(([, ps]) => ps.length >= 3).map(([k, ps]) => {
+    const v = ps.reduce((s, p) => s + p.v, 0) / ps.length, t = ps[0].t;
+    const name = new Date(t).toLocaleDateString("en-IN", { weekday: "short" });        // today's bar is bold
+    return { label: name, v, strong: k === today, title: `${new Date(t).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" })}: average AQI ${Math.round(v)} (${catOf(v).name})` };
+  });
+  const enoughDays = days.length >= 2;
+  drawBars("days-chart", "days-box", enoughDays ? days : [], { values: true, gap: 0.32, empty: "Shows up after two days of readings." });
+  if (enoughDays) {
+    const best = days.reduce((a, b) => b.v < a.v ? b : a), worst = days.reduce((a, b) => b.v > a.v ? b : a);
+    const so = d => d.strong ? " (today, so far)" : "";
+    $("days-note").textContent = `Cleanest day: ${best.label}${so(best)} (${Math.round(best.v)}). Worst: ${worst.label}${so(worst)} (${Math.round(worst.v)}).`;
+  } else $("days-note").textContent = "";
+  // average for each hour of the day
+  const byHour = Array.from({ length: 24 }, () => []);
+  hourly.forEach(p => byHour[new Date(p.t).getHours()].push(p.v));
+  const hasHours = byHour.filter(a => a.length).length >= 18;
+  const every = ($("hours-box").clientWidth || 600) < 420 ? 6 : 3;
+  const hrs = byHour.map((a, h) => a.length ? { v: a.reduce((s, x) => s + x, 0) / a.length, h } : { v: 0, h });
+  hrs.forEach(it => { it.label = it.h % every === 0 ? `${pad2(it.h)}:00` : "";
+    it.title = `${pad2(it.h)}:00 to ${pad2((it.h + 1) % 24)}:00: usually AQI ${Math.round(it.v)} (${catOf(it.v).name})`; });
+  drawBars("hours-chart", "hours-box", hasHours ? hrs : [], { values: false, gap: 0.22, empty: "Shows up after a day of readings." });
+  if (hasHours) {
+    const known = hrs.filter(it => it.v > 0), best = known.reduce((a, b) => b.v < a.v ? b : a), worst = known.reduce((a, b) => b.v > a.v ? b : a);
+    const span = byDay.size;
+    $("hours-note").textContent = `Usually cleanest around ${pad2(best.h)}:00 and worst around ${pad2(worst.h)}:00` +
+      (span < 3 ? ". This gets more reliable after a few days." : `, from the last ${Math.min(span, 7)} days.`);
+  } else $("hours-note").textContent = "";
+}
+
+// ---------- monitor status (Channel 3) ----------
 function renderStatus(h) {
   const set = (id, t) => { $(id).textContent = t; };
   if (!h || !h.created_at) {
@@ -410,87 +744,26 @@ function renderStatus(h) {
   set("s-seen-sub", q ? `${Math.round(q)} reading${q === 1 ? "" : "s"} waiting to upload` : "All readings uploaded");
 }
 
-// ---------- chart: hourly averages of field7 over the CPCB colour bands ----------
-let chartPts = [];
-function setChart(feeds) {
-  const buckets = new Map();
-  feeds.forEach(f => {
-    const v = num(f.field7); if (v === null) return;
-    const t = new Date(f.created_at); t.setMinutes(0, 0, 0);
-    const k = +t; if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(v);
-  });
-  chartPts = [...buckets.entries()].sort((a, b) => a[0] - b[0]).slice(-24)
-    .map(([k, vs]) => ({ t: k, v: vs.reduce((s, x) => s + x, 0) / vs.length }));
-  if (chartPts.length >= 2) {
-    const avg = chartPts.reduce((s, p) => s + p.v, 0) / chartPts.length;
-    const hi = chartPts.reduce((a, b) => b.v > a.v ? b : a), lo = chartPts.reduce((a, b) => b.v < a.v ? b : a);
-    $("chart-summary").textContent = `Average ${Math.round(avg)} · highest ${Math.round(hi.v)} at ${hhmm(hi.t)} · lowest ${Math.round(lo.v)} at ${hhmm(lo.t)}. Hourly averages: point at or tap the line to see each hour.`;
-    $("chart").setAttribute("aria-label", `AQI over the last ${chartPts.length} hours: average ${Math.round(avg)}, highest ${Math.round(hi.v)}, lowest ${Math.round(lo.v)}`);
-  }
-  paintChart();
-}
-
-let geo = null;
-function paintChart(hover) {
-  const svg = $("chart");
-  const W = Math.max(260, Math.round($("chart-box").clientWidth || 520));
-  const H = W < 560 ? 210 : 230, L = 36, R = 10, T = 10, B = 26;
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  const pts = chartPts;
-  if (pts.length < 2) { svg.innerHTML = `<text x="${L}" y="${H / 2}">Not enough data yet for a chart.</text>`; geo = null; return; }
-
-  const top = Math.max(150, Math.ceil(Math.max(...pts.map(p => p.v)) / 50) * 50);
-  const x = t => L + (t - pts[0].t) / (pts[pts.length - 1].t - pts[0].t) * (W - L - R);
-  const y = v => T + (1 - v / top) * (H - T - B);
-  geo = { W, H, L, R, x };
-  let out = "";
-  [0, 50, 100, 200, 300, 400, 500].forEach((lo, i, a) => {           // category bands
-    if (i === a.length - 1 || lo >= top) return;
-    const hi = Math.min(a[i + 1], top);
-    out += `<rect x="${L}" y="${y(hi)}" width="${W - L - R}" height="${y(lo) - y(hi)}" fill="${CATS[i].color}" opacity=".2"/>`;
-  });
-  const stepV = top > 300 ? 100 : 50;
-  for (let v = 0; v <= top; v += stepV)
-    out += `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
-  const stepH = W >= 640 ? 3 : 6;
-  pts.forEach((p, i) => {
-    const last = i === pts.length - 1;
-    if (i % stepH !== 0 && !last) return;
-    if (!last && pts.length - 1 - i < stepH / 2) return;               // keep the last label clear of its neighbour
-    const anchor = i === 0 ? "start" : last ? "end" : "middle";
-    out += `<text x="${x(p.t)}" y="${H - 7}" text-anchor="${anchor}">${new Date(p.t).getHours()}:00</text>`;
-  });
-  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join(" ");
-  out += `<path d="${line}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
-  const lp = pts[pts.length - 1];
-  out += `<circle cx="${x(lp.t)}" cy="${y(lp.v)}" r="4.5" fill="currentColor"/>`;
-
-  if (hover !== undefined && pts[hover]) {
-    const p = pts[hover], px = x(p.t), py = y(p.v);
-    const label = `${hhmm(p.t)} · AQI ${Math.round(p.v)} · ${catOf(p.v).name}`;
-    const tw = label.length * 7.2 + 18, th = 26;
-    const tx = Math.min(Math.max(px - tw / 2, L), W - R - tw), ty = Math.max(py - th - 12, T);
-    out += `<line x1="${px}" y1="${T}" x2="${px}" y2="${H - B}" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3" opacity=".6"/>`;
-    out += `<circle cx="${px}" cy="${py}" r="6" fill="var(--card)" stroke="currentColor" stroke-width="2.5"/>`;
-    out += `<rect class="tip-bg" x="${tx}" y="${ty}" width="${tw}" height="${th}" rx="6"/>`;
-    out += `<text class="tip-tx" x="${tx + tw / 2}" y="${ty + 17}" text-anchor="middle">${label}</text>`;
-  }
-  svg.innerHTML = out;
-}
-
-function hoverAt(evt) {
-  if (!geo || chartPts.length < 2) return;
-  const r = $("chart").getBoundingClientRect();
-  const px = (evt.clientX - r.left) * (geo.W / r.width);
-  let best = 0, bestD = Infinity;
-  chartPts.forEach((p, i) => { const d = Math.abs(geo.x(p.t) - px); if (d < bestD) { bestD = d; best = i; } });
-  paintChart(best);
-}
-$("chart").addEventListener("pointermove", hoverAt);
-$("chart").addEventListener("pointerdown", hoverAt);
-$("chart").addEventListener("pointerleave", e => { if (e.pointerType !== "touch") paintChart(); });   // a lifted finger keeps the readout
-if ("ResizeObserver" in window) new ResizeObserver(() => paintChart()).observe($("chart-box"));
-else window.addEventListener("resize", () => paintChart());
+// ---------- controls ----------
+$("chips").innerHTML = Object.entries(METRICS).map(([k, m]) =>
+  `<button type="button" class="chip" data-metric="${k}" aria-pressed="${k === S.metric}">${m.chip}</button>`).join("");
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest("[data-metric]"); if (!b) return;
+  S.metric = b.dataset.metric;
+  document.querySelectorAll("#chips .chip").forEach(c => c.setAttribute("aria-pressed", c === b));
+  drawTrend();
+});
+$("range").addEventListener("click", e => {
+  const b = e.target.closest("[data-range]"); if (!b) return;
+  S.range = b.dataset.range;
+  document.querySelectorAll("#range button").forEach(c => c.setAttribute("aria-pressed", c === b));
+  drawTrend();
+});
+attachHover($("trend-chart"));
+let resizeT;
+const onResize = () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (S.raw.length) drawAll(); }, 80); };
+if ("ResizeObserver" in window) new ResizeObserver(onResize).observe(document.querySelector(".board"));
+else window.addEventListener("resize", onResize);
 
 load().catch(e => { $("updated").textContent = "Could not reach the data service. Check your internet connection and refresh."; console.error(e); });
 setInterval(() => load().catch(() => {}), 60000);
