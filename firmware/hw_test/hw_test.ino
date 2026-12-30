@@ -381,18 +381,23 @@ void testCo(bool verbose) {
 // ============================================================
 void testWifi(bool verbose) {
   WiFi.mode(WIFI_STA); WiFi.disconnect(); delay(100);
-  if (verbose) { line(); Serial.printf("Wi-Fi MAC address (give this to college IT): %s\nScanning 2.4 GHz ...\n", WiFi.macAddress().c_str()); }
+  if (verbose) {
+    line(); Serial.printf("Wi-Fi MAC address (give this to college IT): %s\n", WiFi.macAddress().c_str());
+    if (strlen(TEST_WIFI_SSID)) Serial.printf("secrets.h found: will test your network '%s'\n", TEST_WIFI_SSID);
+    else Serial.println(F("No secrets.h next to hw_test.ino (or it has no WIFI_SSID): only scanning. Check the IDE shows a secrets.h tab."));
+    Serial.println(F("Scanning 2.4 GHz ..."));
+  }
   int n = WiFi.scanNetworks();
   int targetRssi = 0; bool enterprise = false;
   for (int i = 0; i < n; i++) {
     bool ent = WiFi.encryptionType(i) == WIFI_AUTH_WPA2_ENTERPRISE;
     if (verbose) Serial.printf("  %-32s %4d dBm  ch %2d  %s\n", WiFi.SSID(i).c_str(), WiFi.RSSI(i), WiFi.channel(i),
                                ent ? "username+password (set WIFI_ENTERPRISE 1)" : WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? "open" : "password");
-    if (strlen(TEST_WIFI_SSID) && WiFi.SSID(i) == TEST_WIFI_SSID) { targetRssi = WiFi.RSSI(i); enterprise = ent; }
+    if (strlen(TEST_WIFI_SSID) && WiFi.SSID(i) == TEST_WIFI_SSID && (!targetRssi || WiFi.RSSI(i) > targetRssi)) { targetRssi = WiFi.RSSI(i); enterprise = ent; }
   }
   if (n <= 0) { setResult(C_WIFI, R_FAIL, "no networks found: antenna or 2.4 GHz coverage"); return; }
   if (!strlen(TEST_WIFI_SSID)) { setResult(C_WIFI, R_PASS, String(n) + " networks seen (set TEST_WIFI_SSID to test yours)"); return; }
-  if (!targetRssi) { setResult(C_WIFI, R_FAIL, String("'") + TEST_WIFI_SSID + "' not seen: 5 GHz only, or out of range"); return; }
+  if (!targetRssi) { setResult(C_WIFI, R_FAIL, String("'") + TEST_WIFI_SSID + "' not seen: name must match exactly (capitals, spaces), 2.4 GHz, in range"); return; }
   String quality = targetRssi >= -67 ? "good" : targetRssi >= -75 ? "usable" : "too weak (need about -70 dBm)";
   if (enterprise) { setResult(C_WIFI, R_WARN, String(targetRssi) + " dBm, " + quality + "; needs username login: test with the main firmware"); return; }
 
