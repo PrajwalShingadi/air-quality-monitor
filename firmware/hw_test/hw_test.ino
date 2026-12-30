@@ -22,6 +22,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <Wire.h>
+#include <driver/gpio.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <PMS.h>
@@ -149,7 +150,8 @@ void scanI2C(bool verbose) {
 // ============================================================
 void testOled() {
   line();
-  hasOled = display.begin(SSD1306_SWITCHCAPVCC, 0x3C, true, false);
+  // display.begin() reports success even when nothing is connected, so ask the bus first
+  hasOled = present(0x3C) && display.begin(SSD1306_SWITCHCAPVCC, 0x3C, true, false);
   if (!hasOled) { setResult(C_OLED, R_FAIL, "no answer at 0x3C: check hub socket P1 (I05; SDA/SCL crossed for the OLED)"); Serial.println(checks[C_OLED].detail); return; }
   display.clearDisplay();
   display.drawRect(0, 0, 128, 64, SSD1306_WHITE);
@@ -329,7 +331,7 @@ void testPms(bool verbose) {
       Serial.println(F("  Fan still running? Check PMS RX (pin 7) <- GPIO 17 (H4). It must sleep to save power."));
     } else pms.sleep();
   } else if (bytes > 0) {
-    setResult(C_PMS, R_FAIL, "bytes arrive but no valid frame: noise or wrong baud");
+    setResult(C_PMS, R_FAIL, "bytes arrive but no valid frame: loose or crossed TX/RX wire (H3, H4)");
   } else {
     setResult(C_PMS, R_FAIL, "no data: 5 V on pins 1+2? GND on pins 3+4? PMS TX (pin 9) -> GPIO 16 (H3)?");
   }
@@ -481,6 +483,8 @@ void setup() {
   Wire.begin(PIN_SDA, PIN_SCL, 100000);
   Serial2.begin(9600, SERIAL_8N1, PIN_PMS_RX, PIN_PMS_TX);
   Serial1.begin(9600, SERIAL_8N1, PIN_CO_RX, PIN_CO_TX);
+  gpio_pullup_en((gpio_num_t)PIN_PMS_RX);       // hold the RX lines idle-high so an unconnected
+  gpio_pullup_en((gpio_num_t)PIN_CO_RX);        // sensor reads as "no data", not as noise
   help();
   runAll();
   help();

@@ -19,6 +19,7 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <Wire.h>
+#include <driver/gpio.h>
 #include <LittleFS.h>
 #include <esp_task_wdt.h>
 #include <esp_sntp.h>
@@ -470,7 +471,8 @@ void setup() {
   ledcAttach(PIN_LED_R, 5000, 8); ledcAttach(PIN_LED_G, 5000, 8); ledcAttach(PIN_LED_B, 5000, 8);
 
   Wire.begin(PIN_SDA, PIN_SCL, 100000);
-  hasOled = display.begin(SSD1306_SWITCHCAPVCC, 0x3C, true, false);
+  Wire.beginTransmission(0x3C);                       // display.begin() succeeds even with no OLED
+  hasOled = Wire.endTransmission() == 0 && display.begin(SSD1306_SWITCHCAPVCC, 0x3C, true, false);
 
   hasRtc = rtc.begin(&Wire);
   if (hasRtc && !rtc.lostPower()) {                   // start the system clock from the DS3231
@@ -494,6 +496,8 @@ void setup() {
   delay(100);
   pms.sleep();
   Serial1.begin(9600, SERIAL_8N1, PIN_CO_RX, PIN_CO_TX);
+  gpio_pullup_en((gpio_num_t)PIN_PMS_RX);             // RX lines idle-high: no noise if a sensor drops off
+  gpio_pullup_en((gpio_num_t)PIN_CO_RX);
 
   fsMutex = xSemaphoreCreateMutex();
   if (!LittleFS.begin(true)) Serial.println("LittleFS failed - check the partition scheme");
