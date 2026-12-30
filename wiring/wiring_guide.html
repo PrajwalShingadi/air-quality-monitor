@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air monitor wiring – ESP32-S3</title>
-<meta name="claude:search" content="Pin-to-pin wiring and assembly guide for a solar-powered ESP32-S3 air quality monitor. It has a power-path diagram, a signal diagram of every GPIO, layouts for the I2C hub and lid boards, a wire list with tick boxes, and a staged build-and-test order. It looks like a printed engineering plate with coloured wires.">
+<meta name="claude:search" content="Pin-to-pin wiring and assembly guide for a solar-powered ESP32-S3 air quality monitor. It has a power-path diagram, a signal diagram of every GPIO, layouts for the I2C hub and lid boards, a layout of the two enclosure boxes with every hole, a wire list with tick boxes, and a staged build-and-test order. It looks like a printed engineering plate with coloured wires.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap">
 <style>
@@ -33,10 +33,10 @@ nav a{color:var(--pru);text-decoration:none;font-size:15px}nav a:hover{text-deco
 <header>
   <h1>Wiring the air monitor</h1>
   <p>ESP32-S3 on the expansion board, powered by the Waveshare Solar Power Manager (C). You wire it, I write the code (ESP32 firmware, web page, cloud ML). Build it in the nine stages at the bottom: wire one stage, run its test, then go on.</p>
-  <p class="s mute">Updated 18 Dec 2026. Wire IDs (P01, I03, H5…) are the same in the diagrams, the wire list and the test sketch.</p>
+  <p class="s mute">Updated 30 Dec 2026. Wire IDs (P01, I03, H5…) are the same in the diagrams, the wire list and the test sketch.</p>
 </header>
 <nav class="scroll" aria-label="Sections">
-  <a href="#power">Power path</a><a href="#signals">Signals</a><a href="#boards">Hub and lid boards</a><a href="#wires">Wire list</a><a href="#stages">Build stages</a>
+  <a href="#power">Power path</a><a href="#signals">Signals</a><a href="#boards">Hub and lid boards</a><a href="#boxes">Two boxes</a><a href="#wires">Wire list</a><a href="#stages">Build stages</a>
 </nav>
 
 <style>
@@ -249,10 +249,104 @@ svg .mid{text-anchor:middle}svg .end{text-anchor:end}
       <ul>
         <li>At the S3's 3.3 V, 330 Ω leaves green and blue almost dark: use 100 Ω (47 Ω if still dim) on green and blue, 220 Ω on red. All are in the resistor box.</li>
         <li>The RGB LED comes from the local shop: 5 mm, diffused, <b>common cathode</b>. Its longest leg goes to GND.</li>
-        <li>Shield board: a cut-down vero board with the SHT40 and SGP41 side by side on the same four rails, the CAT5e soldered in, and 100 nF across 3V3–GND.</li>
+        <li>Shield board: a cut-down vero board with the SHT40 and SGP41 side by side on the same four rails, the CAT5e soldered in, and 100 nF across 3V3–GND. It sits low on the sensor box's shield side.</li>
       </ul>
     </figure>
   </div>
+</section>
+
+<style>
+.holes{width:100%;border-collapse:collapse;font-size:15px;margin-top:14px}.holes th,.holes td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.holes th{font-weight:600;font-size:14px;color:var(--mute)}.holes tr.g td{background:var(--soft);font-weight:600}
+.notes{columns:2 360px;column-gap:34px;padding-left:20px;font-size:15px;margin:18px 0 0}.notes li{margin:0 0 8px;break-inside:avoid}
+</style>
+<section id="boxes">
+  <h2>Two boxes: what goes where</h2>
+  <p>Both boxes are the same size: 220 × 190 × 100 mm, IP65, clear lid. The main box is sealed and holds the electronics. The sensor box is open to the air through holes in its bottom face, and a partition splits it into a hood side (PMS7003 + ZE07-CO) and a shield side (SHT40 + SGP41).</p>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 1000 545" role="img" aria-label="Front view of both boxes on one backing plate. Main box, left: on the lid, the OLED and the lid board; on the base, the ESP32-S3 on its expansion board and the I2C hub board at the top, then the two INA219s, the USB-A breakout and the 5 V and GND buses, then the fuse holder, the Waveshare (C) with three cells and a silica gel pack at the bottom. Its bottom face has a PG9 gland for the panel cable, an M12 breather vent and two PG7 glands. Sensor box, right: a partition splits it. The left, hood side has the hood cable gland, the ZE07-CO over three holes, and the PMS7003 port side down with its inlet and outlet each over its own hole, with its adapter board above. The right, shield side has the shield board low down over five mesh holes and the shield cable gland. The shield and hood cables loop down from the main box and up into the sensor box. The panel cable goes down to the solar panel.">
+      <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <rect class="bus" x="12" y="12" width="976" height="424" rx="10" style="stroke-width:1"/>
+      <text class="b mid" x="240" y="38">Main box · sealed, clear lid</text>
+      <text class="b mid" x="740" y="38">Sensor box · open to the air</text>
+      <rect x="30" y="50" width="420" height="360" rx="10" style="fill:var(--bg);stroke:currentColor;stroke-width:2.4"/>
+      <rect class="bx dash" x="50" y="66" width="160" height="46" rx="6" style="stroke-width:1.4"/>
+      <text class="b mid" x="130" y="86">OLED</text><text class="t mid m" x="130" y="103">on the lid · I05</text>
+      <rect class="bx dash" x="226" y="66" width="204" height="46" rx="6" style="stroke-width:1.4"/>
+      <text class="b mid" x="328" y="86">Lid board</text><text class="t mid m" x="328" y="103">LED + buzzer · L1–L6</text>
+      <rect class="bx" x="50" y="130" width="220" height="130" rx="6"/>
+      <text class="b mid" x="160" y="182">ESP32-S3</text><text class="t mid" x="160" y="200">on the expansion board</text><text class="t mid m" x="160" y="218">edge header towards the hub</text>
+      <rect x="290" y="130" width="140" height="130" rx="6" style="fill:var(--board);stroke:currentColor;stroke-width:1.6"/>
+      <text class="b mid" x="360" y="174">I2C hub board</text><text class="t mid" x="360" y="192">DS3231 + MAX17048</text><text class="t mid m" x="360" y="210">P1–P4 sockets</text>
+      <rect class="bx" x="50" y="275" width="80" height="50" rx="5"/><text class="t mid b" x="90" y="296">INA219</text><text class="t mid" x="90" y="313">0x41 solar</text>
+      <rect class="bx" x="140" y="275" width="80" height="50" rx="5"/><text class="t mid b" x="180" y="296">INA219</text><text class="t mid" x="180" y="313">0x40 load</text>
+      <rect class="bx" x="230" y="275" width="80" height="50" rx="5"/><text class="t mid b" x="270" y="296">USB-A</text><text class="t mid" x="270" y="313">breakout</text>
+      <rect class="bx" x="320" y="275" width="50" height="50" rx="5" style="stroke:var(--v5)"/><text class="t mid b" x="345" y="296">5 V</text><text class="t mid" x="345" y="313">bus</text>
+      <rect class="bx" x="380" y="275" width="50" height="50" rx="5"/><text class="t mid b" x="405" y="296">GND</text><text class="t mid" x="405" y="313">bus</text>
+      <rect class="bx" x="50" y="340" width="60" height="56" rx="5"/><text class="t mid b" x="80" y="364">3 A</text><text class="t mid" x="80" y="381">fuse</text>
+      <rect class="bx" x="120" y="340" width="250" height="56" rx="6" style="stroke-width:2.2"/>
+      <text class="b mid" x="245" y="363">Waveshare (C) + 3 × 18650</text><text class="t mid m" x="245" y="382">lowest, coolest spot</text>
+      <rect class="bx dash" x="380" y="340" width="50" height="56" rx="5" style="stroke-width:1.4"/><text class="t mid" x="405" y="364">silica</text><text class="t mid" x="405" y="381">gel</text>
+      <g class="t mid"><rect class="bx" x="80" y="410" width="18" height="16" rx="2" style="fill:var(--bg)"/><text x="89" y="422">1</text>
+      <rect class="bx" x="237" y="410" width="16" height="16" rx="7" style="fill:var(--bg)"/><text x="245" y="422">2</text>
+      <rect class="bx" x="361" y="410" width="18" height="16" rx="2" style="fill:var(--bg)"/><text x="370" y="422">3</text>
+      <rect class="bx" x="411" y="410" width="18" height="16" rx="2" style="fill:var(--bg)"/><text x="420" y="422">4</text></g>
+      <rect x="530" y="50" width="420" height="360" rx="10" style="fill:var(--bg)"/>
+      <path d="M530 400V60Q530 50 540 50H940Q950 50 950 60V400Q950 410 940 410H939M921 410H903M895 410H883M875 410H863M855 410H843M835 410H823M815 410H758M746 410H694M682 410H644M636 410H619M611 410H594M586 410H557M539 410Q530 410 530 400" style="fill:none;stroke:currentColor;stroke-width:2.4"/>
+      <path d="M790 50V410" style="stroke:var(--mute);stroke-width:4"/>
+      <text class="b mid" x="660" y="78">Hood side</text><text class="t mid m" x="660" y="96">PMS7003 + ZE07-CO</text>
+      <text class="b mid" x="870" y="78">Shield side</text><text class="t mid m" x="870" y="96">SHT40 + SGP41</text>
+      <rect class="bx" x="665" y="250" width="110" height="44" rx="5"/><text class="t mid b" x="720" y="268">G7 adapter</text><text class="t mid" x="720" y="285">1000 µF + 100 nF</text>
+      <rect class="bx" x="575" y="300" width="80" height="70" rx="5"/><text class="b mid" x="615" y="330">ZE07-CO</text><text class="t mid m" x="615" y="348">window down</text>
+      <rect class="bx" x="665" y="318" width="110" height="60" rx="5" style="stroke:var(--acc)"/><text class="b mid" x="720" y="342">PMS7003</text><text class="t mid m" x="720" y="360">ports down</text>
+      <rect class="bx" x="680" y="378" width="16" height="32" rx="2"/><text class="t mid" x="688" y="399">3</text>
+      <rect class="bx" x="744" y="378" width="16" height="32" rx="2"/><text class="t mid" x="752" y="399">4</text>
+      <text class="t mid" x="615" y="398">2</text>
+      <rect x="815" y="330" width="110" height="44" rx="5" style="fill:var(--board);stroke:currentColor;stroke-width:1.6"/><text class="b mid" x="870" y="349">Shield board</text><text class="t mid" x="870" y="366">SHT40 + SGP41</text>
+      <text class="t mid" x="859" y="398">5</text>
+      <g class="t mid"><rect class="bx" x="539" y="410" width="18" height="16" rx="2" style="fill:var(--bg)"/><text x="548" y="422">1</text>
+      <rect class="bx" x="921" y="410" width="18" height="16" rx="2" style="fill:var(--bg)"/><text x="930" y="422">6</text></g>
+      <path class="w wu" d="M420 426V470H548V426"/>
+      <path class="w wda" d="M370 426V490H930V426"/>
+      <path class="w w5" d="M89 426V505"/>
+      <text class="t mid" x="484" y="458">Hood cable H1–H8</text>
+      <text class="t mid" x="650" y="508">Shield cable S1–S3 · both CAT5e, about 50 cm, drip loop at the bottom</text>
+      <text class="t mid" x="89" y="524">to the 20 W panel</text>
+      <g style="color:var(--sda)"><path class="w" d="M615 448V418" style="stroke:currentColor;stroke-width:2" marker-end="url(#ah2)"/><path class="w" d="M688 448V418" style="stroke:currentColor;stroke-width:2" marker-end="url(#ah2)"/><path class="w" d="M859 448V418" style="stroke:currentColor;stroke-width:2" marker-end="url(#ah2)"/></g>
+      <g style="color:var(--v5)"><path class="w" d="M752 418V448" style="stroke:currentColor;stroke-width:2" marker-end="url(#ah2)"/></g>
+      <text class="t mid" x="720" y="466">air in · PMS exhaust out</text>
+    </svg></div>
+    <figcaption>Front view with the lids off; rough layout, not to scale, so move parts to fit. The grey bar is the partition. Dashed parts are fixed to the inside of the main box's lid and sit there when it is closed. Every opening is on the bottom face, the one that points at the ground; the numbers match the table below. Blue arrows: outside air in; red arrow: PMS7003 exhaust straight out.</figcaption>
+  </figure>
+  <div class="scroll">
+  <table class="holes">
+    <thead><tr><th>#</th><th>Opening</th><th>For</th><th>Drill</th><th>Note</th></tr></thead>
+    <tbody>
+      <tr class="g"><td colspan="5">Main box · bottom face</td></tr>
+      <tr><td>1</td><td>PG9 gland</td><td>Panel cable (P01, P04)</td><td>15.5–16 mm</td><td>Drip loop below it</td></tr>
+      <tr><td>2</td><td>M12 breather vent</td><td>Pressure and moisture</td><td>12 mm</td><td>The only vent; it lets the sealed box breathe</td></tr>
+      <tr><td>3</td><td>PG7 gland</td><td>Shield cable (S1–S3)</td><td>12.5–13 mm</td><td></td></tr>
+      <tr><td>4</td><td>PG7 gland</td><td>Hood cable (H1–H8)</td><td>12.5–13 mm</td><td></td></tr>
+      <tr class="g"><td colspan="5">Sensor box · bottom face</td></tr>
+      <tr><td>1</td><td>PG7 gland</td><td>Hood cable (H1–H8)</td><td>12.5–13 mm</td><td></td></tr>
+      <tr><td>2</td><td>3 holes</td><td>ZE07-CO gas window</td><td>6 mm</td><td>Sensor window facing down, 5–10 mm above them</td></tr>
+      <tr><td>3</td><td>1 hole</td><td>PMS7003 inlet</td><td>10 mm</td><td>Foam ring between the port and the wall</td></tr>
+      <tr><td>4</td><td>1 hole</td><td>PMS7003 outlet</td><td>10 mm</td><td>Foam ring, so it never breathes its own exhaust</td></tr>
+      <tr><td>5</td><td>5–6 holes</td><td>Shield board air</td><td>6 mm</td><td>Spread under the board</td></tr>
+      <tr><td>6</td><td>PG7 gland</td><td>Shield cable (S1–S3)</td><td>12.5–13 mm</td><td></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="notes">
+    <li><b>Mount</b> both boxes on one backing plate (plywood or aluminium) about 8 cm apart, main box on the left, the whole thing in full shade. Keep the sensor box level with or below the main box, never above it, so the main box's warm air doesn't reach it.</li>
+    <li><b>Main box stays sealed:</b> lid gasket in, gland nuts tight. Only the M12 vent breathes, and a silica gel pack soaks up what gets in.</li>
+    <li><b>Partition:</b> an offcut of PVC sunboard, acrylic or old PCB, hot-glued to the base and walls up to lid height. It doesn't need to be airtight; it keeps the PMS7003's warm exhaust off the shield board.</li>
+    <li><b>PMS7003</b> goes port side down, inlet over hole 3 and outlet over hole 4. It then samples outside air directly, not the air inside the box.</li>
+    <li><b>Insect mesh</b> (nylon or steel window mesh) hot-glued inside over holes 2–5. Nothing else goes on the shield side: it's the cool side.</li>
+    <li><b>Sensor box lid:</b> stick white tape or vinyl on the inside so the sun can't warm the box through the clear plastic.</li>
+    <li><b>Cables:</b> lay both boxes on the plate first, then cut the shield and hood cables so each hangs in a U below the boxes. Water runs to the bottom of the U and drips off instead of following the cable into a gland.</li>
+    <li><b>Drill</b> the glands with a step drill and file the edges smooth, so the gland seals sit flat.</li>
+  </ul>
 </section>
 
 <style>
@@ -265,7 +359,7 @@ svg .mid{text-anchor:middle}svg .end{text-anchor:end}
 </style>
 <section id="wires">
   <h2>Wire list, pin to pin</h2>
-  <p>Tick each wire as you finish it; the ticks stay in this browser. Lengths are a guide: measure in the box. The three CAT5e runs need about 1.5 m in total.</p>
+  <p>Tick each wire as you finish it; the ticks stay in this browser. Lengths are a guide: measure in the box. The three CAT5e runs need about 1.3 m in total: cut the shield and hood cables only once both boxes are on the plate.</p>
   <div class="prog"><div class="bar"><i id="pbar"></i></div><span id="ptxt">0 of 0 wires done</span></div>
   <table class="stack">
     <thead><tr><th>Done</th><th>Wire</th><th>From</th><th>To</th><th>Carries</th><th>Wire to use</th><th>Length</th><th>Note</th></tr></thead>
@@ -283,7 +377,7 @@ code{font-size:14px;background:var(--bg);padding:1px 5px;border-radius:4px;borde
 </style>
 <section id="stages">
   <h2>Build stages: wire one, test it, then the next</h2>
-  <p>The test sketch (<code>firmware/hw_test</code>) takes one letter at a time in the Serial Monitor (115200 baud). It uses these exact pins, so each stage below tells you what to type and what you should see.</p>
+  <p>The test sketch for the S3 takes one letter at a time in the Serial Monitor (115200 baud). I'm writing it with these exact pins, so each stage below tells you what to type and what you should see.</p>
   <ol class="stages">
     <li><div><b>S3 alone on laptop USB</b>Do the seven checks at the top first.</div><div class="k">Type <code>w</code>: your Wi-Fi in the list with its signal (aim for −70 dBm or better) and the MAC address for college IT.</div></li>
     <li><div><b>Hub board + DS3231</b>I01–I04, CR2032 fitted, DS3231 on 3.3 V.</div><div class="k"><code>i</code>, <code>r</code>, <code>t</code>: bus lines pass, 0x68 and 0x57 found, <code>t</code> sets the clock.</div></li>
@@ -293,9 +387,9 @@ code{font-size:14px;background:var(--bg);padding:1px 5px;border-radius:4px;borde
     <li><div><b>Lid board</b>L1–L6. While on USB, take its 5 V from the S3's 5V hole.<span class="later">Needs the RGB LED from the local shop.</span></div><div class="k"><code>l</code>, <code>b</code>: red, green, blue in turn, then the six AQI colours; three beeps.</div></li>
     <li><div><b>PMS7003, then ZE07-CO</b>H1–H8 on the hood cable.<span class="later">When the PMS adapter and the ZE07 arrive.</span></div><div class="k"><code>p</code>, <code>c</code>: PM readings and the fan stops on sleep; one CO frame a second.</div></li>
     <li><div><b>Power: unplug the laptop first</b>(C) with cells → breakout → INA219 0x40 → buses → S3 (P05–P10), then P11, then the panel through the fuse and INA219 0x41 (P01–P04).</div><div class="k"><code>m</code>, <code>n</code>: 0x36 appears; 5 V rail reads 4.6–5.4 V; solar watts show in daylight.</div></li>
-    <li><div><b>Everything</b>Close up, cables through the glands.</div><div class="k"><code>a</code>: all PASS, then upload the main firmware. <code>v</code> prints every reading every 2 s while you close the box.</div></li>
+    <li><div><b>Everything</b>Both boxes on the plate, cables through their glands (see Two boxes).</div><div class="k"><code>a</code>: all PASS, then upload the main firmware. <code>v</code> prints every reading every 2 s while you close the box.</div></li>
   </ol>
-  <p class="s mute" style="margin-top:22px">Still to come: ZE07-CO, PMS7003 adapter and cable, RGB LED, fuse kit, PG7 glands, JST-XH kit (header pins and jumpers do the job until it arrives), outdoor cable and ferrules.</p>
+  <p class="s mute" style="margin-top:22px">Still to come: ZE07-CO, PMS7003 adapter and cable, RGB LED, fuse kit, the two boxes, PG7/PG9 glands, M12 vent, mesh and partition sheet, JST-XH kit (header pins and jumpers do the job until it arrives), outdoor cable and ferrules.</p>
 </section>
 </main>
 
@@ -303,7 +397,7 @@ code{font-size:14px;background:var(--bg);padding:1px 5px;border-radius:4px;borde
 {
 const G = [
  ["Power", [
-  ["P01","Panel +","Fuse holder in","Solar +","2-core 0.75 mm² outdoor cable, red core","to suit","Through a PG7 gland, with a drip loop below it"],
+  ["P01","Panel +","Fuse holder in","Solar +","2-core 0.75 mm² outdoor cable, red core","to suit","Through the PG9 gland (main box 1), with a drip loop below it"],
   ["P02","Fuse holder out","INA219 0x41 VIN+","Solar + (fused)","16 AWG red","10 cm","3 A blade fuse"],
   ["P03","INA219 0x41 VIN−","(C) solar + screw terminal","Solar + after the shunt","16 AWG red","10 cm",""],
   ["P04","Panel −","(C) solar − screw terminal","Solar −","Outdoor cable, black core","to suit",""],
@@ -322,19 +416,19 @@ const G = [
   ["I05","Hub P1","OLED","I2C, 4 wires","Jumpers","20 cm","Cross SDA/SCL: the OLED reads GND VCC SCL SDA"],
   ["I06","Hub P3","INA219 0x40 (load)","I2C, 4 wires","Jumpers","20 cm",""],
   ["I07","Hub P4","INA219 0x41 (solar)","I2C, 4 wires","Jumpers","20 cm","Bridge the A0 pad on this board first"]]],
- ["Shield cable · CAT5e, about 50 cm", [
-  ["S1","Hub P2 SDA","Shield board SDA","SDA","White-orange (orange = GND)","50 cm","Through a gland"],
+ ["Shield cable · CAT5e, about 50 cm, to the sensor box's shield side", [
+  ["S1","Hub P2 SDA","Shield board SDA","SDA","White-orange (orange = GND)","50 cm","PG7 glands: main box 3, sensor box 6"],
   ["S2","Hub P2 SCL","Shield board SCL","SCL","White-green (green = GND)","50 cm",""],
   ["S3","Hub P2 3V3","Shield board 3V3","3.3 V","White-blue (blue = GND)","50 cm","Orange, green and blue all go to GND at both ends; brown pair spare"]]],
- ["Hood cable · CAT5e, about 40 cm", [
-  ["H1","5 V bus, port 3","PMS7003 pins 1 + 2","5 V","White-orange","40 cm","1000 µF + 100 nF at the PMS7003"],
-  ["H2","GND bus, port 3","PMS7003 pins 3 + 4","GND","Orange","40 cm",""],
-  ["H3","PMS7003 TX (pin 9)","S3 GPIO 16","Data to the S3","White-green","40 cm",""],
-  ["H4","S3 GPIO 17","PMS7003 RX (pin 7)","Data to the PMS","Green","40 cm","Leave SET and RESET unconnected"],
-  ["H5","5 V bus, port 4","ZE07-CO Vin (pin 15)","5 V","White-blue","40 cm",""],
-  ["H6","GND bus, port 4","ZE07-CO GND (pins 14 + 5)","GND","Blue","40 cm","Join pins 5 and 14 at the sensor"],
-  ["H7","ZE07-CO TXD (pin 8)","S3 GPIO 4","Data to the S3","White-brown","40 cm",""],
-  ["H8","S3 GPIO 5","ZE07-CO RXD (pin 7)","Data to the CO","Brown","40 cm",""]]],
+ ["Hood cable · CAT5e, about 50 cm, to the sensor box's hood side", [
+  ["H1","5 V bus, port 3","PMS7003 pins 1 + 2","5 V","White-orange","50 cm","1000 µF + 100 nF at the PMS7003"],
+  ["H2","GND bus, port 3","PMS7003 pins 3 + 4","GND","Orange","50 cm","PG7 glands: main box 4, sensor box 1"],
+  ["H3","PMS7003 TX (pin 9)","S3 GPIO 16","Data to the S3","White-green","50 cm",""],
+  ["H4","S3 GPIO 17","PMS7003 RX (pin 7)","Data to the PMS","Green","50 cm","Leave SET and RESET unconnected"],
+  ["H5","5 V bus, port 4","ZE07-CO Vin (pin 15)","5 V","White-blue","50 cm",""],
+  ["H6","GND bus, port 4","ZE07-CO GND (pins 14 + 5)","GND","Blue","50 cm","Join pins 5 and 14 at the sensor"],
+  ["H7","ZE07-CO TXD (pin 8)","S3 GPIO 4","Data to the S3","White-brown","50 cm",""],
+  ["H8","S3 GPIO 5","ZE07-CO RXD (pin 7)","Data to the CO","Brown","50 cm",""]]],
  ["Lid cable · CAT5e, about 30 cm", [
   ["L1","S3 GPIO 10","Lid: 220 Ω → LED red","LED red","White-orange","30 cm",""],
   ["L2","S3 GPIO 11","Lid: 100 Ω → LED green","LED green","Orange","30 cm",""],

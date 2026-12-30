@@ -14,7 +14,7 @@ Mini project, Dept. of EEE, Dr. Ambedkar Institute of Technology: Prajwal S, San
 | ESP32-S3 DevKitC-1 on its expansion board | Brain, Wi-Fi |
 | PMS7003 | PM2.5 and PM10 (UART) |
 | ZE07-CO | Carbon monoxide (UART) |
-| SGP41 + SHT40 | VOC and NOx index, temperature and humidity (I2C, in the radiation shield) |
+| SGP41 + SHT40 | VOC and NOx index, temperature and humidity (I2C, on the shield side of the sensor box) |
 | DS3231 | Clock that keeps time without Wi-Fi |
 | 0.96" OLED, RGB LED, buzzer | Local display and AQI colour |
 | Waveshare Solar Power Manager (C), 3 × 18650, 20 W panel | Solar power |
