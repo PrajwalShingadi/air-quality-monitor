@@ -17,6 +17,9 @@
 //    s  SHT40   g  SGP41   p  PMS7003   c  ZE07-CO
 //    n  INA219 x2   m  MAX17048   r  DS3231   t  set DS3231 to upload time
 //    v  live view on/off (all readings every 2 s)       h  this menu
+//  Without a laptop (powered from the 5 V bus): after the startup checks the OLED
+//  shows a power page, updated every 2 s: 5 V bus volts and mA, its lowest value,
+//  solar volts and watts, battery volts and %, and the time since power-on.
 // ============================================================
 #include <WiFi.h>
 #include <HTTPClient.h>
@@ -76,6 +79,8 @@ enum { C_BUS, C_OLED, C_RTC, C_SHT, C_SGP, C_INA_L, C_INA_S, C_GAUGE, C_PMS, C_C
 bool hasOled = false, liveView = false;
 bool shtReady = false, gaugeReady = false, inaReady[2] = {false, false};   // a library is used only after its begin()
 uint32_t lastLive = 0;
+uint32_t lastPowerPage = 0, oledHoldUntil = 0;   // the power page waits while a test result is on the OLED
+float lowestBus = NAN;
 
 void setResult(int i, Result r, const String &d) { checks[i].res = r; checks[i].detail = d; }
 void line() { Serial.println(F("------------------------------------------------------------")); }
@@ -161,6 +166,7 @@ void testOled() {
   display.setCursor(40, 18); display.print("128 x 64");
   display.setTextSize(2); display.setCursor(8, 38); display.print("AQI 149");
   display.display();
+  oledHoldUntil = millis() + 10000;
   setResult(C_OLED, R_PASS, "test pattern shown: a box, a filled square and 'AQI 149'");
   Serial.println("OLED: " + checks[C_OLED].detail + ". If the screen stays dark, check its 3.3 V pin.");
 }
@@ -445,7 +451,34 @@ void runAll() {
     display.printf("WiFi %s\n", s[checks[C_WIFI].res]);
     display.print(WiFi.macAddress());
     display.display();
+    oledHoldUntil = millis() + 10000;
   }
+}
+
+// OLED power page: lets you check the power path with no laptop connected
+void powerPage() {
+  if (!hasOled || (int32_t)(millis() - oledHoldUntil) < 0 || millis() - lastPowerPage < 2000) return;
+  lastPowerPage = millis();
+  if (!inaReady[0] && present(0x40)) inaReady[0] = inaLoad.begin(&Wire);    // modules wired since the last check
+  if (!inaReady[1] && present(0x41)) inaReady[1] = inaSolar.begin(&Wire);
+  if (!gaugeReady && present(0x36)) gaugeReady = gauge.begin(&Wire);
+  unsigned s = millis() / 1000;
+  display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+  display.setCursor(0, 0);  display.printf("POWER   up %02u:%02u:%02u", s / 3600, (s / 60) % 60, s % 60);
+  display.setCursor(0, 18);
+  if (inaReady[0] && present(0x40)) {
+    float v = inaLoad.getBusVoltage_V(), ma = inaLoad.getCurrent_mA();
+    if (v > 0.5 && (isnan(lowestBus) || v < lowestBus)) lowestBus = v;
+    display.printf("5V bus %.2fV %4.0fmA\n", v, ma);
+    if (isnan(lowestBus)) display.print("  lowest --\n"); else display.printf("  lowest %.2fV\n", lowestBus);
+  } else display.print("5V bus: no 0x40\n\n");
+  display.setCursor(0, 38);
+  if (inaReady[1] && present(0x41)) display.printf("Solar  %.2fV %5.2fW\n", inaSolar.getBusVoltage_V(), inaSolar.getPower_mW() / 1000);
+  else display.print("Solar: no 0x41\n");
+  display.setCursor(0, 50);
+  if (gaugeReady && present(0x36)) display.printf("Batt   %.2fV %3.0f%%", gauge.cellVoltage(), gauge.cellPercent());
+  else display.print("Batt: no 0x36 (P11)");
+  display.display();
 }
 
 void liveTick() {
@@ -476,6 +509,7 @@ void help() {
   Serial.println(F("  s  SHT40   g  SGP41   p  PMS7003   c  ZE07-CO"));
   Serial.println(F("  n  INA219 x2   m  MAX17048   r  DS3231   t  set DS3231 to upload time"));
   Serial.println(F("  v  live view on/off (all readings every 2 s)"));
+  Serial.println(F("  The OLED shows a power page (5 V bus, solar, battery) between tests."));
   line();
 }
 
@@ -527,5 +561,6 @@ void loop() {
     }
   }
   liveTick();
+  powerPage();
   delay(5);
 }
