@@ -20,12 +20,16 @@
 //  Without a laptop (powered from the 5 V bus): after the startup checks the OLED
 //  shows a power page, updated every 2 s: 5 V bus volts and mA, its lowest value,
 //  solar volts and watts, battery volts and %, and the time since power-on.
+//  "POWER #1" means no restarts since power-on; #2 or more means the board restarted
+//  (the summary screen says why, e.g. BROWNOUT = the 5 V dipped).
 // ============================================================
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <Wire.h>
 #include <driver/gpio.h>
+#include <esp_system.h>
+#include <esp_attr.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <PMS.h>
@@ -81,6 +85,31 @@ bool shtReady = false, gaugeReady = false, inaReady[2] = {false, false};   // a 
 uint32_t lastLive = 0;
 uint32_t lastPowerPage = 0, oledHoldUntil = 0;   // the power page waits while a test result is on the OLED
 float lowestBus = NAN;
+RTC_NOINIT_ATTR uint32_t startCount;            // survives resets (not power-off): counts restarts since power-on
+
+const char *resetText() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:  return "power-on";
+    case ESP_RST_BROWNOUT: return "BROWNOUT";
+    case ESP_RST_SW:       return "software";
+    case ESP_RST_PANIC:    return "CRASH";
+    case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return "WATCHDOG";
+    case ESP_RST_EXT:      return "reset pin";
+    default:               return "other";
+  }
+}
+
+// While the startup checks run, the OLED says which one (so a hang or a restart loop is visible)
+void oledStatus(const char *step) {
+  if (!hasOled) return;
+  unsigned s = millis() / 1000;
+  display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+  display.setCursor(0, 0);  display.printf("HW TEST  up %02u:%02u", s / 60, s % 60);
+  display.setCursor(0, 18); display.print("Checking:");
+  display.setTextSize(2); display.setCursor(0, 30); display.print(step); display.setTextSize(1);
+  display.setCursor(0, 54); display.printf("start %u: %s", (unsigned)startCount, resetText());
+  display.display();
+}
 
 void setResult(int i, Result r, const String &d) { checks[i].res = r; checks[i].detail = d; }
 void line() { Serial.println(F("------------------------------------------------------------")); }
@@ -427,8 +456,11 @@ void testWifi(bool verbose) {
 void runAll() {
   Serial.println(); line(); Serial.println(F("Running all checks (about 40 s) ...")); line();
   scanI2C(true);
-  testOled(); testRtc(false); testSht(false); testSgp(false); testIna(false); testGauge(false);
-  testPms(false); testCo(false); testWifi(false);
+  testOled(); delay(2000);                       // leave the test pattern up long enough to see
+  oledStatus("Sensors"); testRtc(false); testSht(false); testSgp(false); testIna(false); testGauge(false);
+  oledStatus("PMS 15s"); testPms(false);
+  oledStatus("CO"); testCo(false);
+  oledStatus("Wi-Fi"); testWifi(false);
 
   Serial.println(); line(); Serial.println(F("SUMMARY")); line();
   int pass = 0;
@@ -449,6 +481,7 @@ void runAll() {
     display.printf("INA L %s S %s\n", s[checks[C_INA_L].res], s[checks[C_INA_S].res]);
     display.printf("PMS %s  CO %s\n", s[checks[C_PMS].res], s[checks[C_CO].res]);
     display.printf("WiFi %s\n", s[checks[C_WIFI].res]);
+    display.printf("Start %u: %s\n", (unsigned)startCount, resetText());
     display.print(WiFi.macAddress());
     display.display();
     oledHoldUntil = millis() + 10000;
@@ -464,7 +497,7 @@ void powerPage() {
   if (!gaugeReady && present(0x36)) gaugeReady = gauge.begin(&Wire);
   unsigned s = millis() / 1000;
   display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-  display.setCursor(0, 0);  display.printf("POWER   up %02u:%02u:%02u", s / 3600, (s / 60) % 60, s % 60);
+  display.setCursor(0, 0);  display.printf("POWER #%u up %02u:%02u:%02u", (unsigned)startCount % 10, s / 3600, (s / 60) % 60, s % 60);
   display.setCursor(0, 18);
   if (inaReady[0] && present(0x40)) {
     float v = inaLoad.getBusVoltage_V(), ma = inaLoad.getCurrent_mA();
@@ -514,8 +547,11 @@ void help() {
 }
 
 void setup() {
+  if (esp_reset_reason() == ESP_RST_POWERON) startCount = 0;
+  startCount++;
   Serial.begin(115200);
   delay(1500);
+  Serial.printf("\nStart %u since power-on, last reset: %s\n", (unsigned)startCount, resetText());
   pinMode(PIN_BUZZER, OUTPUT); digitalWrite(PIN_BUZZER, LOW);
   ledcAttach(PIN_LED_R, 5000, 8); ledcAttach(PIN_LED_G, 5000, 8); ledcAttach(PIN_LED_B, 5000, 8);
   ledColour(0, 0, 0);
