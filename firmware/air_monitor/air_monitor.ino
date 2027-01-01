@@ -465,6 +465,8 @@ void showSelfCheck() {
 //  Setup and loop
 // ============================================================
 void setup() {
+  rgbLedWrite(48, 0, 0, 0);   // the S3 board's own RGB LED (GPIO 48, or 38 on v1.1 boards) can light
+  rgbLedWrite(38, 0, 0, 0);   // white at power-up and wastes about 40 mA: switch it off
   Serial.begin(115200);
   bootMs = millis();
   pinMode(PIN_BUZZER, OUTPUT);
