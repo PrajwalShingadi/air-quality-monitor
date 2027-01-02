@@ -4,7 +4,7 @@
 //            SGP41 (VOC + NOx index, I2C), SHT40 (temperature, humidity, I2C)
 //  Power   : Waveshare Solar Power Manager (C); INA219 x2 (load and solar power),
 //            MAX17048 (battery), DS3231 (clock)
-//  Outputs : OLED, RGB LED, buzzer
+//  Outputs : OLED, 4 status LEDs (3 air quality + 1 battery), buzzer
 //  Cloud   : ThingSpeak bulk upload from an offline queue, so no reading is lost
 //
 //  Board   : ESP32-S3 DevKitC-1 on the expansion board, Arduino-ESP32 core 3.x
@@ -44,7 +44,8 @@
 const int PIN_SDA = 8, PIN_SCL = 9;                         // I2C bus -> hub board (I03, I04)
 const int PIN_PMS_RX = 16, PIN_PMS_TX = 17;                 // UART2 <-> PMS7003 (H3, H4)
 const int PIN_CO_RX = 4, PIN_CO_TX = 5;                     // UART1 <-> ZE07-CO (H7, H8)
-const int PIN_LED_R = 10, PIN_LED_G = 11, PIN_LED_B = 12;   // RGB LED; a strip LED uses GPIO 10 only (LED_STRIP)
+const int PIN_LED = 10;                                     // data wire of the status LEDs, through 220 ohm
+const int LED_AQI = 3, LED_COUNT = LED_AQI + 1;             // LED 1-3 = air quality, LED 4 = battery
 const int PIN_BUZZER = 13;                                  // via BC547 (L4)
 
 const uint32_t EPOCH_2025 = 1735689600UL;                   // any clock older than this is "not set"
@@ -117,30 +118,41 @@ String isoTime(uint32_t ts) {
   return String(buf);
 }
 
-void ledColour(uint8_t r, uint8_t g, uint8_t b) {
-#if LED_STRIP
-  rgbLedWrite(PIN_LED_R, r, g, b);                    // sends green, red, blue: the usual order for these strips
-#else
-  ledcWrite(PIN_LED_R, r); ledcWrite(PIN_LED_G, g); ledcWrite(PIN_LED_B, b);
-#endif
+// Sends one colour per LED down the chain. Bit times in 0.1 us: 1 = 0.8 high + 0.4 low, 0 = 0.3 high + 0.9 low
+void showLeds(const uint8_t rgb[LED_COUNT][3]) {
+  static rmt_data_t bits[LED_COUNT * 24];
+  int n = 0;
+  for (int i = 0; i < LED_COUNT; i++) {
+    const uint8_t grb[3] = {rgb[i][1], rgb[i][0], rgb[i][2]};   // these LEDs take green first
+    for (uint8_t v : grb) {
+      for (int bit = 7; bit >= 0; bit--, n++) {
+        bool one = v & (1 << bit);
+        bits[n].level0 = 1; bits[n].duration0 = one ? 8 : 3;
+        bits[n].level1 = 0; bits[n].duration1 = one ? 4 : 9;
+      }
+    }
+  }
+  if (rmtInit(PIN_LED, RMT_TX_MODE, RMT_MEM_NUM_BLOCKS_2, 10000000)) rmtWrite(PIN_LED, bits, RMT_SYMBOLS_OF(bits), 100);
 }
 
-void setLed(int category) {
-  // CPCB colours: Good, Satisfactory, Moderate, Poor, Very Poor, Severe
-#if LED_STRIP                                         // strip LEDs need less green than a screen for yellow and orange
-  static const uint8_t RGB[6][3] = {{0, 180, 20}, {110, 200, 0}, {255, 150, 0},
-                                    {255, 60, 0}, {255, 0, 0}, {192, 0, 0}};
-#else
-  static const uint8_t RGB[6][3] = {{0, 176, 80}, {146, 208, 80}, {255, 255, 0},
-                                    {255, 153, 0}, {255, 0, 0}, {192, 0, 0}};
-#endif
-  uint8_t r = 0, g = 0, b = 0;
-  if (category >= 0 && category <= 5 && !isNight()) {
-    r = RGB[category][0] * LED_BRIGHTNESS / 255;
-    g = RGB[category][1] * LED_BRIGHTNESS / 255;
-    b = RGB[category][2] * LED_BRIGHTNESS / 255;
+// LED 1-3: air quality colour. LED 4: battery. Off at night, bright by day, dim in the evening or on a low battery.
+void updateLeds() {
+  // CPCB order: Good, Satisfactory, Moderate, Poor, Very Poor, Severe (less green than on a screen, or yellow looks lime)
+  static const uint8_t AQI_RGB[6][3] = {{0, 180, 20}, {110, 200, 0}, {255, 150, 0}, {255, 60, 0}, {255, 0, 0}, {192, 0, 0}};
+  static const uint8_t GOOD[3] = {0, 180, 20}, HALF[3] = {255, 150, 0}, EMPTY[3] = {255, 0, 0};
+  uint8_t out[LED_COUNT][3] = {};                     // all off
+  if (!isNight()) {
+    int h = clockValid() ? localHour(nowUtc()) : DAY_START_HOUR;
+    bool battLow = lastBattPct < BATT_LOW_PCT;        // false while the battery level is unknown (NAN)
+    int level = (h >= DAY_START_HOUR && h < DAY_END_HOUR && !battLow) ? LED_BRIGHTNESS_DAY : LED_BRIGHTNESS_DIM;
+    const uint8_t *air = lastCategory >= 0 && lastCategory <= 5 ? AQI_RGB[lastCategory] : nullptr;
+    const uint8_t *batt = isnan(lastBattPct) ? nullptr : battLow ? EMPTY : lastBattPct < BATT_GOOD_PCT ? HALF : GOOD;
+    for (int i = 0; i < LED_COUNT; i++) {
+      const uint8_t *c = i < LED_AQI ? air : batt;
+      for (int k = 0; c && k < 3; k++) out[i][k] = c[k] * level / 255;
+    }
   }
-  ledColour(r, g, b);
+  showLeds(out);
 }
 
 void beep(int times) {
@@ -407,9 +419,9 @@ void takeReading(uint32_t ts) {
   lastPm25 = pm25; lastPm10 = pm10; lastCo = co; lastNox = nox; lastVoc = voc;
   lastAqi = aqi; lastBattPct = battPct;
   int cat = isnan(aqi) ? -1 : aqiCategory(aqi);
-  setLed(cat);
   if (cat >= 3 && cat > lastCategory && !isNight()) beep(3);   // air turned Poor or worse
   lastCategory = cat;
+  updateLeds();
 
   Serial.printf("[%s] PM2.5 %.1f (raw %.1f)  PM10 %.1f  CO %.2f ppm (raw %.2f)  NOx %.0f  VOC %.0f  "
                 "T %.1f  RH %.1f  AQI %.0f  Batt %.2f V %.0f%%  Load %.2f W  Solar %.2f W  Queue %u\n",
@@ -483,10 +495,7 @@ void setup() {
   Serial.begin(115200);
   bootMs = millis();
   pinMode(PIN_BUZZER, OUTPUT);
-#if !LED_STRIP
-  ledcAttach(PIN_LED_R, 5000, 8); ledcAttach(PIN_LED_G, 5000, 8); ledcAttach(PIN_LED_B, 5000, 8);
-#endif
-  ledColour(0, 0, 0);                                 // a strip LED keeps its last colour through a restart
+  updateLeds();                                       // off: these LEDs keep their last colour through a restart
 
   Wire.begin(PIN_SDA, PIN_SCL, 100000);
   Wire.beginTransmission(0x3C);                       // display.begin() succeeds even with no OLED
@@ -526,6 +535,7 @@ void setup() {
   WiFi.setAutoReconnect(true);
   showSelfCheck();
   delay(4000);
+  if (hasGauge) lastBattPct = constrain(fuelGauge.cellPercent(), 0.0f, 100.0f);   // battery LED from the start
 
   esp_task_wdt_config_t wdt = {.timeout_ms = 90000, .idle_core_mask = 0, .trigger_panic = true};
   esp_task_wdt_reconfigure(&wdt);                     // restart automatically if anything hangs
@@ -559,7 +569,7 @@ void loop() {
         nextReadingTs = nextBoundaryAfter(now);
       }
     }
-    if (millis() - lastDisplayMs >= 5000) { lastDisplayMs = millis(); updateDisplay(); }
+    if (millis() - lastDisplayMs >= 5000) { lastDisplayMs = millis(); updateDisplay(); updateLeds(); }
   }
   delay(5);
 }

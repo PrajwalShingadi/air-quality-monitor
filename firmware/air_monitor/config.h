@@ -32,10 +32,15 @@
 #define CO_OFFSET_PPM  0.0
 
 // ---------- Outputs ----------
-#define LED_STRIP             1     // 1 = one LED cut from a 5 V strip (+5V, DI, GND), DI on GPIO 10
-                                    // 0 = 4-leg common-cathode LED on GPIO 10, 11, 12
-#define LED_BRIGHTNESS       60     // RGB LED, 0-255
-#define NIGHT_START_HOUR     22     // screen, LED and buzzer off from 22:00 ...
+// Status LEDs: 4 LEDs cut from a 5 V strip (WS2812B type), one data wire from GPIO 10.
+// LED 1-3 show the air quality colour, LED 4 the battery.
+#define LED_BRIGHTNESS_DAY  150     // 0-255, by day, so the colour shows outdoors
+#define LED_BRIGHTNESS_DIM   40     // early morning and evening, or when the battery is low
+#define DAY_START_HOUR        7     // bright from 07:00 ...
+#define DAY_END_HOUR         18     // ... to 18:00 (IST)
+#define BATT_GOOD_PCT        50     // battery LED: green from 50 % up, yellow below ...
+#define BATT_LOW_PCT         20     // ... red below 20 %
+#define NIGHT_START_HOUR     22     // screen, LEDs and buzzer off from 22:00 ...
 #define NIGHT_END_HOUR        6     // ... to 06:00 (IST)
 #define TZ_OFFSET_S       19800     // IST = UTC + 5:30
 
