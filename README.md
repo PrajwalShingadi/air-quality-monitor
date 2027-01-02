@@ -12,7 +12,7 @@ Mini project, Dept. of EEE, Dr. Ambedkar Institute of Technology: Prajwal S, San
 | Part | Job |
 | --- | --- |
 | ESP32-S3 DevKitC-1 on its expansion board | Brain, Wi-Fi |
-| PMS7003 | PM2.5 and PM10 (UART) |
+| PMS5003 | PM2.5 and PM10 (UART) |
 | ZE07-CO | Carbon monoxide (UART) |
 | SGP41 + SHT40 | VOC and NOx index, temperature and humidity (I2C, on the shield side of the sensor box) |
 | DS3231 | Clock that keeps time without Wi-Fi |
@@ -28,8 +28,8 @@ ESP32-S3 pins (all on the right-hand edge header of the expansion board):
 
 | GPIO | Job |
 | --- | --- |
-| 8 / 9 | I2C SDA / SCL → hub board |
-| 16 / 17 | UART RX / TX ↔ PMS7003 TX (pin 9) / RX (pin 7) |
+| 8 / 9 | I2C SDA / SCL → clock board, where all I2C modules meet |
+| 16 / 17 | UART RX / TX ↔ PMS5003 TX (pin 5) / RX (pin 4) |
 | 4 / 5 | UART RX / TX ↔ ZE07-CO TXD (pin 8) / RXD (pin 7) |
 | 10 | Data wire of 4 status LEDs cut from a 5 V strip (WS2812B type), through 220 Ω: LED 1–3 air quality, LED 4 battery |
 | 13 | Buzzer (through a BC547) |
@@ -79,7 +79,7 @@ It also runs every check once at power-up and prints a PASS / WARN / FAIL summar
 | 4 | Shield board: SHT40 + SGP41 (S1–S3) | `s`, `g` | 0x44 and 0x59; humidity jumps when you breathe on it |
 | 5 | Both INA219s, I2C only (I06, I07; A0 bridged on the solar one) | `n` | 0x40 and 0x41; 0 V is normal until stage 8 |
 | 6 | Lid board: status LEDs + buzzer | `l`, `b` | LED 1 to 4 in turn, then red, green, blue, then the AQI and battery colours; three beeps. Red, green, blue also show at every start, with no laptop needed |
-| 7 | PMS7003, then ZE07-CO (H1–H8) | `p`, `c` | PM values and the fan stops on sleep; one CO frame a second |
+| 7 | PMS5003, then ZE07-CO | `p`, `c` | PM values and the fan stops on sleep; one CO frame a second |
 | 8 | Power, laptop unplugged: (C) → USB-A breakout → INA219 0x40 → buses (P05–P10), P11, then the panel (P01–P04) | `m`, `n` | 0x36 appears; 5 V rail 4.6–5.4 V; solar watts in daylight |
 | 9 | Everything | `a` | All PASS, then upload `firmware/air_monitor` |
 

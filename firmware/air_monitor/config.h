@@ -15,7 +15,7 @@
 
 // ---------- Timing ----------
 #define READING_INTERVAL_S     300    // one reading every 5 minutes, on the clock (:00, :05 ...)
-#define PMS_WAKE_BEFORE_S       40    // PMS7003 fan starts 40 s before each reading
+#define PMS_WAKE_BEFORE_S       40    // PMS5003 fan starts 40 s before each reading
 #define PMS_SETTLE_S            30    // ... and its first 30 s of data are discarded
 #define CO_WARMUP_S            300    // ZE07-CO readings ignored for 5 min after power-up
 

@@ -8,13 +8,13 @@
 //  Board: ESP32-S3 DevKitC-1 on the expansion board, Arduino-ESP32 core 3.x
 //    Tools: Board "ESP32S3 Dev Module", USB CDC On Boot "Disabled" (use the USB port
 //    marked UART/COM; choose "Enabled" if you use the port marked USB), Flash "4MB", PSRAM "Disabled"
-//  Wire IDs in the hints (I03, H4, L1 ...) match the wiring guide.
+//  The hints name the board and the pin to check, as on the soldering drawings.
 //  Serial Monitor: 115200 baud, line ending "Newline" (or any)
 //  Type one letter and press Enter:
 //    a  all checks + summary          i  I2C bus and address scan
 //    w  Wi-Fi scan (+ connect test)   o  OLED test pattern
 //    l  status LEDs                   b  buzzer
-//    s  SHT40   g  SGP41   p  PMS7003   c  ZE07-CO
+//    s  SHT40   g  SGP41   p  PMS5003   c  ZE07-CO
 //    n  INA219 x2   m  MAX17048   r  DS3231   t  set DS3231 to upload time
 //    v  live view on/off (all readings every 2 s)       h  this menu
 //  Without a laptop (powered from the 5 V bus): after the startup checks the OLED
@@ -54,12 +54,12 @@
 #endif
 
 // ---------- Pin map: same as the main firmware (ESP32-S3, right-hand edge header) ----------
-const int PIN_SDA = 8, PIN_SCL = 9;              // hub board IN (I03 SDA, I04 SCL)
-const int PIN_PMS_RX = 16, PIN_PMS_TX = 17;     // RX2 <- PMS7003 TX (pin 9, H3), TX2 -> PMS7003 RX (pin 7, H4)
-const int PIN_CO_RX = 4, PIN_CO_TX = 5;         // RX1 <- ZE07 TXD (pin 8, H7), TX1 -> ZE07 RXD (pin 7, H8)
+const int PIN_SDA = 8, PIN_SCL = 9;              // I2C bus, to the clock board
+const int PIN_PMS_RX = 16, PIN_PMS_TX = 17;     // RX2 <- PMS5003 TX (pin 5), TX2 -> PMS5003 RX (pin 4)
+const int PIN_CO_RX = 4, PIN_CO_TX = 5;         // RX1 <- ZE07-CO TXD (pin 8), TX1 -> ZE07-CO RXD (pin 7)
 const int PIN_LED = 10;                          // data wire of the status LEDs (5 V strip, WS2812B type), through 220 ohm
 const int LED_AQI = 3, LED_COUNT = LED_AQI + 1;  // LED 1-3 = air quality, LED 4 = battery
-const int PIN_BUZZER = 13;                       // lid board L4, via BC547
+const int PIN_BUZZER = 13;                       // on the lid board, through the BC547
 
 Adafruit_SSD1306 display(128, 64, &Wire, -1, 100000UL, 100000UL);
 PMS pms(Serial2);
@@ -76,7 +76,7 @@ struct Check { const char *name; Result res; String detail; };
 Check checks[] = {
   {"I2C bus lines", R_NOT_RUN, ""}, {"OLED 0x3C", R_NOT_RUN, ""}, {"DS3231 0x68", R_NOT_RUN, ""},
   {"SHT40 0x44", R_NOT_RUN, ""}, {"SGP41 0x59", R_NOT_RUN, ""}, {"INA219 load 0x40", R_NOT_RUN, ""},
-  {"INA219 solar 0x41", R_NOT_RUN, ""}, {"MAX17048 0x36", R_NOT_RUN, ""}, {"PMS7003", R_NOT_RUN, ""},
+  {"INA219 solar 0x41", R_NOT_RUN, ""}, {"MAX17048 0x36", R_NOT_RUN, ""}, {"PMS5003", R_NOT_RUN, ""},
   {"ZE07-CO", R_NOT_RUN, ""}, {"Wi-Fi", R_NOT_RUN, ""},
 };
 enum { C_BUS, C_OLED, C_RTC, C_SHT, C_SGP, C_INA_L, C_INA_S, C_GAUGE, C_PMS, C_CO, C_WIFI, C_COUNT };
@@ -135,7 +135,7 @@ void checkBusLines() {
               "held LOW: short to GND, swapped wire, or an unpowered module on the bus");
   } else if (!sdaUp || !sclUp) {
     setResult(C_BUS, R_FAIL, String("no pull-up on ") + (!sdaUp ? "SDA " : "") + (!sclUp ? "SCL" : "") +
-              ": no I2C module powered? check 3.3 V and GND to the hub (I01, I02)");
+              ": no I2C module powered? check 3.3 V and GND at the clock board");
   } else {
     setResult(C_BUS, R_PASS, "SDA and SCL idle HIGH, pull-ups present");
   }
@@ -175,7 +175,7 @@ void scanI2C(bool verbose) {
     if (present(0x40) && !present(0x41))
       Serial.println(F("  Only one INA219: if both are wired, the solar one still has address 0x40 -> bridge its A0 pads."));
     if (!present(0x36))
-      Serial.println(F("  No 0x36: the MAX17048 is powered from the BATTERY, not 3.3 V. Put the cells in the (C) and wire P11 to BAT+, then scan again."));
+      Serial.println(F("  No 0x36: the fuel gauge chip runs from the BATTERY. Fit the cells, check the wire from the cell holder + tab to the gauge, then scan again."));
     if (present(0x3D)) Serial.println(F("  OLED answers at 0x3D: tell Claude, or move its address jumper to 0x3C."));
   }
 }
@@ -187,7 +187,7 @@ void testOled() {
   line();
   // display.begin() reports success even when nothing is connected, so ask the bus first
   hasOled = present(0x3C) && display.begin(SSD1306_SWITCHCAPVCC, 0x3C, true, false);
-  if (!hasOled) { setResult(C_OLED, R_FAIL, "no answer at 0x3C: check hub socket P1 (I05; SDA/SCL crossed for the OLED)"); Serial.println(checks[C_OLED].detail); return; }
+  if (!hasOled) { setResult(C_OLED, R_FAIL, "no answer at 0x3C: check the 4 OLED wires on the lid board (SDA and SCL swapped?)"); Serial.println(checks[C_OLED].detail); return; }
   display.clearDisplay();
   display.drawRect(0, 0, 128, 64, SSD1306_WHITE);
   display.fillRect(4, 4, 30, 20, SSD1306_WHITE);
@@ -268,7 +268,7 @@ void testBuzzer() {
   line();
   Serial.println(F("Buzzer: 3 short beeps now."));
   for (int i = 0; i < 3; i++) { digitalWrite(PIN_BUZZER, HIGH); delay(150); digitalWrite(PIN_BUZZER, LOW); delay(200); }
-  Serial.println(F("  Silent? Check: buzzer + to 5 V, - to BC547 collector, emitter to GND, 1 kOhm from GPIO 13 to base (L4, L5, L6)."));
+  Serial.println(F("  Silent? Check: buzzer + to 5 V, - to BC547 collector, emitter to GND, 1 kOhm from GPIO 13 to base (all on the lid board)."));
   Serial.println(F("  A clicking sound only = passive buzzer; the design needs an ACTIVE buzzer."));
 }
 
@@ -276,7 +276,7 @@ void testBuzzer() {
 //  I2C sensors
 // ============================================================
 void testSht(bool verbose) {
-  if (!present(0x44)) { setResult(C_SHT, R_FAIL, "no answer at 0x44: check shield cable S1-S3 and hub socket P2"); if (verbose) { line(); Serial.println("SHT40: " + checks[C_SHT].detail); } return; }
+  if (!present(0x44)) { setResult(C_SHT, R_FAIL, "no answer at 0x44: check the shield cable and the 4 pins of the SHT40"); if (verbose) { line(); Serial.println("SHT40: " + checks[C_SHT].detail); } return; }
   sht4x.begin(Wire, SHT40_I2C_ADDR_44); shtReady = true;
   float t = NAN, h = NAN; int bad = 0;
   if (verbose) { line(); Serial.println(F("SHT40: 5 readings, 1 s apart")); }
@@ -292,7 +292,7 @@ void testSht(bool verbose) {
 }
 
 void testSgp(bool verbose) {
-  if (!present(0x59)) { setResult(C_SGP, R_FAIL, "no answer at 0x59: check shield cable S1-S3 and its 4 pins on the shield board"); if (verbose) { line(); Serial.println("SGP41: " + checks[C_SGP].detail); } return; }
+  if (!present(0x59)) { setResult(C_SGP, R_FAIL, "no answer at 0x59: check the shield cable and the 4 pins of the SGP41"); if (verbose) { line(); Serial.println("SGP41: " + checks[C_SGP].detail); } return; }
   sgp41.begin(Wire);
   uint16_t st = 0;
   uint16_t err = sgp41.executeSelfTest(st);           // takes about 320 ms
@@ -320,7 +320,7 @@ void testIna(bool verbose) {
   if (verbose) { line(); Serial.println(F("INA219 power sensors: 5 readings each")); }
   for (int k = 0; k < 2; k++) {
     if (!present(addr[k])) {
-      setResult(ids[k], R_FAIL, k == 0 ? "no answer at 0x40: check hub socket P3" : "no answer at 0x41: hub socket P4, and bridge A0 on this board");
+      setResult(ids[k], R_FAIL, k == 0 ? "no answer at 0x40: check the load INA219 on the power board" : "no answer at 0x41: check the solar INA219 on the power board; its two A0 pads must be joined");
       if (verbose) Serial.printf("  %s: %s\n", names[k], checks[ids[k]].detail.c_str());
       continue;
     }
@@ -344,7 +344,7 @@ void testIna(bool verbose) {
 
 void testGauge(bool verbose) {
   if (!present(0x36)) {
-    setResult(C_GAUGE, R_FAIL, "no answer at 0x36: it is powered by the battery - cells in the (C), P11 to BAT+");
+    setResult(C_GAUGE, R_FAIL, "no answer at 0x36: cells fitted? wire from the cell holder + tab to the fuel gauge?");
     if (verbose) { line(); Serial.println("MAX17048: " + checks[C_GAUGE].detail); }
     return;
   }
@@ -364,7 +364,7 @@ void testGauge(bool verbose) {
 }
 
 void testRtc(bool verbose) {
-  if (!present(0x68)) { setResult(C_RTC, R_FAIL, "no answer at 0x68: check the DS3231 on the hub headers"); if (verbose) { line(); Serial.println("DS3231: " + checks[C_RTC].detail); } return; }
+  if (!present(0x68)) { setResult(C_RTC, R_FAIL, "no answer at 0x68: check the DS3231 on the clock board"); if (verbose) { line(); Serial.println("DS3231: " + checks[C_RTC].detail); } return; }
   rtc.begin(&Wire);
   DateTime n = rtc.now();
   char buf[32]; snprintf(buf, sizeof buf, "%04d-%02d-%02d %02d:%02d:%02d UTC", n.year(), n.month(), n.day(), n.hour(), n.minute(), n.second());
@@ -390,7 +390,7 @@ void setRtcFromUpload() {
 //  UART sensors
 // ============================================================
 void testPms(bool verbose) {
-  if (verbose) { line(); Serial.println(F("PMS7003: waking the fan, waiting up to 15 s for data ...")); }
+  if (verbose) { line(); Serial.println(F("PMS5003: waking the fan, waiting up to 15 s for data ...")); }
   while (Serial2.available()) Serial2.read();
   pms.wakeUp(); delay(50); pms.activeMode();
   PMS::DATA d; int frames = 0; uint32_t start = millis(), bytes = 0;
@@ -407,12 +407,12 @@ void testPms(bool verbose) {
     if (verbose) {
       Serial.println(F("  Now sending SLEEP: the fan should stop within 2 s."));
       pms.sleep();
-      Serial.println(F("  Fan still running? Check PMS RX (pin 7) <- GPIO 17 (H4). It must sleep to save power."));
+      Serial.println(F("  Fan still running? Check PMS5003 RX (pin 4) <- GPIO 17. It must sleep to save power."));
     } else pms.sleep();
   } else if (bytes > 0) {
-    setResult(C_PMS, R_FAIL, "bytes arrive but no valid frame: loose or crossed TX/RX wire (H3, H4)");
+    setResult(C_PMS, R_FAIL, "bytes arrive but no valid frame: loose or swapped TX/RX wire");
   } else {
-    setResult(C_PMS, R_FAIL, "no data: 5 V on pins 1+2? GND on pins 3+4? PMS TX (pin 9) -> GPIO 16 (H3)?");
+    setResult(C_PMS, R_FAIL, "no data: 5 V on pin 1? GND on pin 2? TX (pin 5) -> GPIO 16?");
   }
   if (verbose) Serial.printf("  -> %s %s\n", RES_TXT[checks[C_PMS].res], checks[C_PMS].detail.c_str());
 }
@@ -448,7 +448,7 @@ void testCo(bool verbose) {
   }
   if (good) setResult(C_CO, R_PASS, String("CO ") + String(ppm, 1) + " ppm (ignore values in the first 5 min)");
   else if (bytes) setResult(C_CO, R_FAIL, String(bytes) + " bytes but " + badSum + " bad frames: noise, or another device on GPIO 4");
-  else setResult(C_CO, R_FAIL, "no data: Vin (pin 15) on 5 V? GND pins 5, 14? TXD (pin 8) -> GPIO 4 (H7)?");
+  else setResult(C_CO, R_FAIL, "no data: Vin (pin 15) on 5 V? GND pins 5, 14? TXD (pin 8) -> GPIO 4?");
   if (verbose) {
     Serial.printf("  -> %s %s\n", RES_TXT[checks[C_CO].res], checks[C_CO].detail.c_str());
     Serial.println(F("  Clean indoor air reads 0-2 ppm. Near a lit incense stick it should rise."));
@@ -555,7 +555,7 @@ void powerPage() {
   else display.print("Solar: no 0x41\n");
   display.setCursor(0, 50);
   if (gaugeReady && present(0x36)) display.printf("Batt   %.2fV %3.0f%%", gauge.cellVoltage(), gauge.cellPercent());
-  else display.print("Batt: no 0x36 (P11)");
+  else display.print("Batt: no 0x36");
   display.display();
 }
 
@@ -584,7 +584,7 @@ void help() {
   Serial.println(F("  a  all checks + summary          i  I2C bus and address scan"));
   Serial.println(F("  w  Wi-Fi scan (+ connect test)   o  OLED test pattern"));
   Serial.println(F("  l  status LEDs                   b  buzzer"));
-  Serial.println(F("  s  SHT40   g  SGP41   p  PMS7003   c  ZE07-CO"));
+  Serial.println(F("  s  SHT40   g  SGP41   p  PMS5003   c  ZE07-CO"));
   Serial.println(F("  n  INA219 x2   m  MAX17048   r  DS3231   t  set DS3231 to upload time"));
   Serial.println(F("  v  live view on/off (all readings every 2 s)"));
   Serial.println(F("  The OLED shows a power page (5 V bus, solar, battery) between tests."));

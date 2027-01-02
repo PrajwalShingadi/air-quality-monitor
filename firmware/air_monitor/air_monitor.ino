@@ -1,6 +1,6 @@
 // ============================================================
 //  IoT Air Quality Monitor  -  ESP32-S3 firmware (v3)
-//  Air     : PMS7003 (PM2.5/PM10, UART2), ZE07-CO (CO, UART1),
+//  Air     : PMS5003 (PM2.5/PM10, UART2), ZE07-CO (CO, UART1),
 //            SGP41 (VOC + NOx index, I2C), SHT40 (temperature, humidity, I2C)
 //  Power   : Waveshare Solar Power Manager (C); INA219 x2 (load and solar power),
 //            MAX17048 (battery), DS3231 (clock)
@@ -41,12 +41,12 @@
 
 // ---------------- Pin map: ESP32-S3, right-hand edge header (wiring guide) ----------------
 // Kept free on purpose: GPIO 0, 3, 45, 46 (boot), 19/20 (USB), 35-37 (PSRAM), 43/44 (serial)
-const int PIN_SDA = 8, PIN_SCL = 9;                         // I2C bus -> hub board (I03, I04)
-const int PIN_PMS_RX = 16, PIN_PMS_TX = 17;                 // UART2 <-> PMS7003 (H3, H4)
-const int PIN_CO_RX = 4, PIN_CO_TX = 5;                     // UART1 <-> ZE07-CO (H7, H8)
+const int PIN_SDA = 8, PIN_SCL = 9;                         // I2C bus -> clock board
+const int PIN_PMS_RX = 16, PIN_PMS_TX = 17;                 // UART2 <-> PMS5003 (TX pin 5, RX pin 4)
+const int PIN_CO_RX = 4, PIN_CO_TX = 5;                     // UART1 <-> ZE07-CO (TXD pin 8, RXD pin 7)
 const int PIN_LED = 10;                                     // data wire of the status LEDs, through 220 ohm
 const int LED_AQI = 3, LED_COUNT = LED_AQI + 1;             // LED 1-3 = air quality, LED 4 = battery
-const int PIN_BUZZER = 13;                                  // via BC547 (L4)
+const int PIN_BUZZER = 13;                                  // via BC547
 
 const uint32_t EPOCH_2025 = 1735689600UL;                   // any clock older than this is "not set"
 
@@ -322,7 +322,7 @@ void netTask(void *) {
 // ============================================================
 //  Sensors
 // ============================================================
-void pollPms() {                                      // non-blocking; PMS7003 streams frames when awake
+void pollPms() {                                      // non-blocking; PMS5003 streams frames when awake
   if (pms.read(pmsData) && pmsAwake && nowUtc() - pmsWokeAt >= PMS_SETTLE_S) {
     aPm25.add(pmsData.PM_AE_UG_2_5);
     aPm10.add(pmsData.PM_AE_UG_10_0);
@@ -518,7 +518,7 @@ void setup() {
   hasGauge = fuelGauge.begin(&Wire);
 
   Serial2.begin(9600, SERIAL_8N1, PIN_PMS_RX, PIN_PMS_TX);
-  delay(1000);                                        // let the PMS7003 finish booting
+  delay(1000);                                        // let the PMS5003 finish booting
   pms.activeMode();
   delay(100);
   pms.sleep();
