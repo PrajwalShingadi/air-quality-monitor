@@ -57,7 +57,10 @@
 const int PIN_SDA = 8, PIN_SCL = 9;              // hub board IN (I03 SDA, I04 SCL)
 const int PIN_PMS_RX = 16, PIN_PMS_TX = 17;     // RX2 <- PMS7003 TX (pin 9, H3), TX2 -> PMS7003 RX (pin 7, H4)
 const int PIN_CO_RX = 4, PIN_CO_TX = 5;         // RX1 <- ZE07 TXD (pin 8, H7), TX1 -> ZE07 RXD (pin 7, H8)
-const int PIN_LED_R = 10, PIN_LED_G = 11, PIN_LED_B = 12;   // lid board L1-L3
+// RGB LED type:  1 = one LED cut from a 5 V strip (WS2812B type: +5V, DI, GND), its DI on GPIO 10
+//                0 = 4-leg common-cathode LED on GPIO 10 (red), 11 (green), 12 (blue)
+#define LED_STRIP 1
+const int PIN_LED_R = 10, PIN_LED_G = 11, PIN_LED_B = 12;   // lid board; a strip LED uses GPIO 10 only
 const int PIN_BUZZER = 13;                       // lid board L4, via BC547
 
 Adafruit_SSD1306 display(128, 64, &Wire, -1, 100000UL, 100000UL);
@@ -200,15 +203,34 @@ void testOled() {
   Serial.println("OLED: " + checks[C_OLED].detail + ". If the screen stays dark, check its 3.3 V pin.");
 }
 
-void ledColour(uint8_t r, uint8_t g, uint8_t b) { ledcWrite(PIN_LED_R, r); ledcWrite(PIN_LED_G, g); ledcWrite(PIN_LED_B, b); }
+void ledColour(uint8_t r, uint8_t g, uint8_t b) {
+#if LED_STRIP
+  rgbLedWrite(PIN_LED_R, r, g, b);               // sends green, red, blue: the usual order for these strips
+#else
+  ledcWrite(PIN_LED_R, r); ledcWrite(PIN_LED_G, g); ledcWrite(PIN_LED_B, b);
+#endif
+}
+
+// Runs at every start and needs no laptop: the OLED names the colour the LED should show
+void ledStartCheck() {
+  const struct { const char *n; uint8_t r, g, b; } seq[] = {{"LED RED", 60, 0, 0}, {"LED GREEN", 0, 60, 0}, {"LED BLUE", 0, 0, 60}};
+  for (auto &s : seq) { oledStatus(s.n); ledColour(s.r, s.g, s.b); delay(1000); }
+  ledColour(0, 0, 0);
+}
 
 void testLed() {
   line();
   Serial.println(F("RGB LED: watch the LED. Each colour shows for 1.5 s."));
-  struct { const char *n; uint8_t r, g, b; } seq[] = {
+  const struct { const char *n; uint8_t r, g, b; } seq[] = {
+#if LED_STRIP                                    // strip LEDs need less green than a screen for yellow and orange
+    {"RED", 255, 0, 0}, {"GREEN", 0, 255, 0}, {"BLUE", 0, 0, 255},
+    {"CPCB Good - green", 0, 180, 20}, {"CPCB Satisfactory - light green", 110, 200, 0},
+    {"CPCB Moderate - yellow", 255, 150, 0}, {"CPCB Poor - orange", 255, 60, 0},
+#else
     {"RED only (GPIO 10)", 120, 0, 0}, {"GREEN only (GPIO 11)", 0, 120, 0}, {"BLUE only (GPIO 12)", 0, 0, 120},
     {"CPCB Good - green", 0, 176, 80}, {"CPCB Satisfactory - light green", 146, 208, 80},
     {"CPCB Moderate - yellow", 255, 255, 0}, {"CPCB Poor - orange", 255, 153, 0},
+#endif
     {"CPCB Very Poor - red", 255, 0, 0}, {"CPCB Severe - dark red", 192, 0, 0}};
   for (auto &s : seq) {
     Serial.printf("  now: %s\n", s.n);
@@ -216,8 +238,15 @@ void testLed() {
     delay(1500);
   }
   ledColour(0, 0, 0);
+#if LED_STRIP
+  Serial.println(F("  Nothing lit? 1. Wires must be on the DI end (the arrow points away from them)."));
+  Serial.println(F("               2. The board has no 5 V on laptop USB: for this test put the LED's +5V wire on a 3V3 pin."));
+  Serial.println(F("  Red and green swapped? Tell Claude (one line to change)."));
+  Serial.println(F("  Flicker or random colours on 5 V? Put a 1N4007 diode in the LED's +5V wire, stripe toward the LED."));
+#else
   Serial.println(F("  Wrong colour? Swap the two LED legs that are mixed up."));
   Serial.println(F("  LED lit when it should be OFF and dark when ON? It is common-ANODE: tell Claude (one line to change)."));
+#endif
 }
 
 void testBuzzer() {
@@ -457,6 +486,7 @@ void runAll() {
   Serial.println(); line(); Serial.println(F("Running all checks (about 40 s) ...")); line();
   scanI2C(true);
   testOled(); delay(2000);                       // leave the test pattern up long enough to see
+  ledStartCheck();
   oledStatus("Sensors"); testRtc(false); testSht(false); testSgp(false); testIna(false); testGauge(false);
   oledStatus("PMS 15s"); testPms(false);
   oledStatus("CO"); testCo(false);
@@ -555,7 +585,9 @@ void setup() {
   delay(1500);
   Serial.printf("\nStart %u since power-on, last reset: %s\n", (unsigned)startCount, resetText());
   pinMode(PIN_BUZZER, OUTPUT); digitalWrite(PIN_BUZZER, LOW);
+#if !LED_STRIP
   ledcAttach(PIN_LED_R, 5000, 8); ledcAttach(PIN_LED_G, 5000, 8); ledcAttach(PIN_LED_B, 5000, 8);
+#endif
   ledColour(0, 0, 0);
   Wire.begin(PIN_SDA, PIN_SCL, 100000);
   Serial2.begin(9600, SERIAL_8N1, PIN_PMS_RX, PIN_PMS_TX);

@@ -32,6 +32,8 @@
 #define CO_OFFSET_PPM  0.0
 
 // ---------- Outputs ----------
+#define LED_STRIP             1     // 1 = one LED cut from a 5 V strip (+5V, DI, GND), DI on GPIO 10
+                                    // 0 = 4-leg common-cathode LED on GPIO 10, 11, 12
 #define LED_BRIGHTNESS       60     // RGB LED, 0-255
 #define NIGHT_START_HOUR     22     // screen, LED and buzzer off from 22:00 ...
 #define NIGHT_END_HOUR        6     // ... to 06:00 (IST)

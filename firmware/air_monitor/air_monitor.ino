@@ -44,7 +44,7 @@
 const int PIN_SDA = 8, PIN_SCL = 9;                         // I2C bus -> hub board (I03, I04)
 const int PIN_PMS_RX = 16, PIN_PMS_TX = 17;                 // UART2 <-> PMS7003 (H3, H4)
 const int PIN_CO_RX = 4, PIN_CO_TX = 5;                     // UART1 <-> ZE07-CO (H7, H8)
-const int PIN_LED_R = 10, PIN_LED_G = 11, PIN_LED_B = 12;   // RGB LED, common cathode (L1-L3)
+const int PIN_LED_R = 10, PIN_LED_G = 11, PIN_LED_B = 12;   // RGB LED; a strip LED uses GPIO 10 only (LED_STRIP)
 const int PIN_BUZZER = 13;                                  // via BC547 (L4)
 
 const uint32_t EPOCH_2025 = 1735689600UL;                   // any clock older than this is "not set"
@@ -117,17 +117,30 @@ String isoTime(uint32_t ts) {
   return String(buf);
 }
 
+void ledColour(uint8_t r, uint8_t g, uint8_t b) {
+#if LED_STRIP
+  rgbLedWrite(PIN_LED_R, r, g, b);                    // sends green, red, blue: the usual order for these strips
+#else
+  ledcWrite(PIN_LED_R, r); ledcWrite(PIN_LED_G, g); ledcWrite(PIN_LED_B, b);
+#endif
+}
+
 void setLed(int category) {
   // CPCB colours: Good, Satisfactory, Moderate, Poor, Very Poor, Severe
+#if LED_STRIP                                         // strip LEDs need less green than a screen for yellow and orange
+  static const uint8_t RGB[6][3] = {{0, 180, 20}, {110, 200, 0}, {255, 150, 0},
+                                    {255, 60, 0}, {255, 0, 0}, {192, 0, 0}};
+#else
   static const uint8_t RGB[6][3] = {{0, 176, 80}, {146, 208, 80}, {255, 255, 0},
                                     {255, 153, 0}, {255, 0, 0}, {192, 0, 0}};
+#endif
   uint8_t r = 0, g = 0, b = 0;
   if (category >= 0 && category <= 5 && !isNight()) {
     r = RGB[category][0] * LED_BRIGHTNESS / 255;
     g = RGB[category][1] * LED_BRIGHTNESS / 255;
     b = RGB[category][2] * LED_BRIGHTNESS / 255;
   }
-  ledcWrite(PIN_LED_R, r); ledcWrite(PIN_LED_G, g); ledcWrite(PIN_LED_B, b);
+  ledColour(r, g, b);
 }
 
 void beep(int times) {
@@ -470,7 +483,10 @@ void setup() {
   Serial.begin(115200);
   bootMs = millis();
   pinMode(PIN_BUZZER, OUTPUT);
+#if !LED_STRIP
   ledcAttach(PIN_LED_R, 5000, 8); ledcAttach(PIN_LED_G, 5000, 8); ledcAttach(PIN_LED_B, 5000, 8);
+#endif
+  ledColour(0, 0, 0);                                 // a strip LED keeps its last colour through a restart
 
   Wire.begin(PIN_SDA, PIN_SCL, 100000);
   Wire.beginTransmission(0x3C);                       // display.begin() succeeds even with no OLED
