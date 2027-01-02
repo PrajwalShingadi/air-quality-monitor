@@ -110,7 +110,7 @@ It also runs every check once at power-up and prints a PASS / WARN / FAIL summar
 Keys go only in GitHub Secrets and in `secrets.h` on your computer, never in code, issues or chat.
 
 **GitHub Pages:** Settings → Pages → Source "Deploy from a branch", branch `main`, folder `/ (root)`.
-The web page reads Channels 1 and 2 and shows labelled demo data until the monitor sends its first reading.
+The web page reads all three channels and shows labelled demo data until the monitor sends its first reading.
 
 ## Train the forecast model
 
